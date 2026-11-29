@@ -49,8 +49,11 @@ class MovieBoxResolver(private val client: MovieBoxClient) {
                 dashSources = sources.dashStreams,
                 directSources = sources.directStreams,
                 subtitles = sources.subtitles,
-                season = season,
-                episode = episode
+                // A movie has no season or episode. The season and episode of
+                // a stream live on its own PlayableSource, which is what the
+                // download identity is built from.
+                season = 0,
+                episode = 0
             )
         }
 

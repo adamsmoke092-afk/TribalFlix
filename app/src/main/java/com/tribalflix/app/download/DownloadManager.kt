@@ -221,6 +221,12 @@ class DownloadManager private constructor(
                 deleteFileSafely(it, identity.key)
             } ?: true
 
+            // The file name the restart writes to. A row that already exists
+            // keeps the name it was created with, so a migrated row stays
+            // pointed at the file that is already on disk.
+            val fileName = existing?.fileName
+                ?: DownloadFileNaming.fileNameFor(identity, title)
+
             // The active partial must not be the preserved legacy file. When
             // the legacy delete failed the legacy file is still there, so
             // the replacement keeps writing to the separate replacement
@@ -241,8 +247,6 @@ class DownloadManager private constructor(
             // and the status — in one statement, so the new transfer cannot
             // read a stale value back. A stale total in particular could
             // reject a perfectly good download with "resource size changed".
-            val fileName = existing?.fileName
-                ?: DownloadFileNaming.fileNameFor(identity, title)
             dao.updateSource(
                 downloadId = identity.key,
                 url = source.url,
@@ -748,7 +752,10 @@ class DownloadManager private constructor(
                     // and the partial is only removed once the copy has
                     // succeeded.
                     val copied = try {
+                        // copyTo returns the destination file, not a success
+                        // flag, so the success is recorded explicitly.
                         partFile.copyTo(finalFile, overwrite = true)
+                        true
                     } catch (e: Exception) {
                         false
                     }
