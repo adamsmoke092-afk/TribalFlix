@@ -253,9 +253,15 @@ class DownloadLifecycleTest {
         val part = File.createTempFile("download", ".part")
         try {
             val deleted = java.util.concurrent.atomic.AtomicBoolean(false)
+            val started = CountDownLatch(1)
 
             val owner = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
+                    // The cancel has to arrive while the transfer is actually
+                    // running. A job cancelled before its body starts never
+                    // runs the body at all, so the teardown below would never
+                    // happen and the test would fail for the wrong reason.
+                    started.countDown()
                     Thread.sleep(100)
                 } finally {
                     part.delete()
@@ -263,6 +269,7 @@ class DownloadLifecycleTest {
                 }
             }
 
+            assertTrue(started.await(5, TimeUnit.SECONDS))
             owner.cancel()
             owner.join()
 
