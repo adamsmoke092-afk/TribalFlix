@@ -55,8 +55,13 @@ class DownloadLifecycleTest {
     @Test
     fun `a completed job can be submitted again`() {
         val registry = DownloadJobRegistry()
-        val first = registry.acquire("id") { Job() }
-        first.complete()
+        // The registry hands back the base Job type, which has no complete():
+        // that is declared on CompletableJob. The job is therefore kept in a
+        // CompletableJob reference — the type the Job() factory returns — and
+        // finished through it.
+        val job = Job()
+        val first = registry.acquire("id") { job }
+        job.complete()
 
         val second = registry.acquire("id") { Job() }
 
@@ -66,8 +71,9 @@ class DownloadLifecycleTest {
     @Test
     fun `a finished job does not block a restart`() {
         val registry = DownloadJobRegistry()
-        val first = registry.acquire("id") { Job() }
-        first.complete()
+        val job = Job()
+        val first = registry.acquire("id") { job }
+        job.complete()
 
         // The entry is stale — the job is no longer active — so a new job is
         // created rather than the dead one being handed back.
@@ -89,8 +95,9 @@ class DownloadLifecycleTest {
     @Test
     fun `a late release cannot remove a newer job's entry`() {
         val registry = DownloadJobRegistry()
-        val old = registry.acquire("id") { Job() }
-        old.complete()
+        val oldJob = Job()
+        val old = registry.acquire("id") { oldJob }
+        oldJob.complete()
         val current = registry.acquire("id") { Job() }
 
         // The old job's teardown runs late.
