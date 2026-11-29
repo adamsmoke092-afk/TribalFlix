@@ -20,7 +20,11 @@ data class ResolvedMovie(
     val synopsis: String?,
     val dashSources: List<PlayableSource>,
     val directSources: List<PlayableSource>,
-    val subtitles: List<com.tribalflix.app.api.CaptionTrack>
+    val subtitles: List<com.tribalflix.app.api.CaptionTrack>,
+    /** Season this resolution covers, 0 for a movie. */
+    val season: Int = 0,
+    /** Episode this resolution covers, 0 for a movie. */
+    val episode: Int = 0
 )
 
 /** Preferred resolution order for direct MP4 selection. */
@@ -44,7 +48,9 @@ class MovieBoxResolver(private val client: MovieBoxClient) {
                 synopsis = subject.optString("synopsis", subject.optString("description", null)),
                 dashSources = sources.dashStreams,
                 directSources = sources.directStreams,
-                subtitles = sources.subtitles
+                subtitles = sources.subtitles,
+                season = season,
+                episode = episode
             )
         }
 
@@ -64,7 +70,9 @@ class MovieBoxResolver(private val client: MovieBoxClient) {
                 synopsis = subject.optString("synopsis", subject.optString("description", null)),
                 dashSources = sources.dashStreams,
                 directSources = sources.directStreams,
-                subtitles = sources.subtitles
+                subtitles = sources.subtitles,
+                season = season,
+                episode = episode
             )
         }
 

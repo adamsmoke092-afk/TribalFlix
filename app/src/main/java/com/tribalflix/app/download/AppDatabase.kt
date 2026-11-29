@@ -5,7 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [DownloadEntity::class], version = 1, exportSchema = false)
+@Database(entities = [DownloadEntity::class], version = 2, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
 
@@ -19,7 +19,10 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "tribalflix_downloads.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    // An explicit migration, never a destructive one: the
+                    // fallback would silently wipe a user's downloads on any
+                    // future version bump.
+                    .addMigrations(DownloadMigration.MIGRATION_1_2)
                     .build().also { instance = it }
             }
     }

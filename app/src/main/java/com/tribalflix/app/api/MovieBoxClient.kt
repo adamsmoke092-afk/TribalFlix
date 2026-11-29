@@ -73,7 +73,19 @@ data class PlayableSource(
     val userAgent: String,
     val resourceId: String? = null,
     val sizeBytes: Long? = null,
-    val subtitleUrl: String? = null
+    val subtitleUrl: String? = null,
+    /**
+     * Season this stream belongs to, 0 for a movie.
+     *
+     * Carried on the source so a download can identify itself without
+     * consulting the screen that happened to be open. The resource list
+     * reports the season and episode of every entry, and that per-entry
+     * value — not the season/episode the caller asked for — is what the
+     * file actually is.
+     */
+    val season: Int = 0,
+    /** Episode this stream belongs to, 0 for a movie. */
+    val episode: Int = 0
 )
 
 data class CaptionTrack(
@@ -298,7 +310,11 @@ class MovieBoxClient(
                                 url = url,
                                 cookie = signCookie.takeIf { it.isNotBlank() },
                                 referer = STREAM_REFERER,
-                                userAgent = deviceProfile.userAgent
+                                userAgent = deviceProfile.userAgent,
+                                // The DASH manifest is requested for a specific
+                                // season/episode, so it carries those.
+                                season = season,
+                                episode = episode
                             ))
                         }
                     }
@@ -372,7 +388,14 @@ class MovieBoxClient(
                                 userAgent = deviceProfile.userAgent,
                                 resourceId = resId.takeIf { it.isNotBlank() },
                                 sizeBytes = item.optLong("size"),
-                                subtitleUrl = subtitleUrl
+                                subtitleUrl = subtitleUrl,
+                                // The season/episode THIS resource entry
+                                // declares. For a series resolved as a whole
+                                // the entries span every episode, and this is
+                                // the value that says which episode the file
+                                // actually is.
+                                season = se,
+                                episode = ep
                             ))
                         }
                     }

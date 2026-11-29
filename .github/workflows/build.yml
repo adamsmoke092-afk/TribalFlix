@@ -31,8 +31,36 @@ jobs:
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
 
+      # The Room schema JSON is written by the annotation processor during
+      # compilation. It records what each database version looks like, and it
+      # is what a future migration must be checked against. The guard below
+      # fails the build when it is missing, so a schema export that silently
+      # stops working cannot pass unnoticed.
+      - name: Check the Room schema was generated
+        run: |
+          if [ ! -f "app/schemas/com.tribalflix.app.download.AppDatabase/2.json" ]; then
+            echo "ERROR: the version 2 Room schema was not generated."
+            echo "Expected: app/schemas/com.tribalflix.app.download.AppDatabase/2.json"
+            echo "Files present under app/schemas:"
+            find app/schemas -type f 2>/dev/null || echo "  (none)"
+            exit 1
+          fi
+          echo "Room schema version 2 was generated."
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
+
+      # The schema is published as a build artifact. It is NOT committed to
+      # the repository by this workflow — committing it is a separate,
+      # deliberate step, so the schema history is reviewed like any other
+      # change.
+      - name: Upload the Room schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: tribalflix-room-schema
+          path: app/schemas
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

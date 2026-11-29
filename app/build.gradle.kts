@@ -77,4 +77,14 @@ dependencies {
 
     // Unit tests
     testImplementation("junit:junit:4.13.2")
+    // Test-only: lets the download lifecycle tests drive coroutines with a
+    // controlled scheduler. Matches the coroutines version above.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.0")
+}
+
+// Room exports the schema JSON here so a migration can be checked against
+// the schema it was written for. The directory must exist for the export to
+// land in it.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }

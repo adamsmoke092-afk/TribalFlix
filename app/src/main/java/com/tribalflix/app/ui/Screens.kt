@@ -1,7 +1,6 @@
 package com.tribalflix.app.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -67,7 +66,9 @@ import coil.compose.AsyncImage
 import com.tribalflix.app.api.MovieBoxClient
 import com.tribalflix.app.api.PlayableSource
 import com.tribalflix.app.api.SearchSubject
+import com.tribalflix.app.download.DownloadIdentity
 import com.tribalflix.app.download.DownloadManager
+import com.tribalflix.app.download.DownloadStatus
 import com.tribalflix.app.playback.MovieBoxPlayer
 import com.tribalflix.app.player.MovieBoxResolver
 import com.tribalflix.app.player.ResolvedMovie
@@ -83,6 +84,7 @@ import kotlinx.coroutines.launch
 fun NavigationHost(
     viewModel: MovieBoxViewModel,
     player: MovieBoxPlayer,
+    manager: DownloadManager,
     isInPip: Boolean,
     onEnterPip: () -> Unit
 ) {
@@ -93,6 +95,7 @@ fun NavigationHost(
     var playingHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var playingTitle by remember { mutableStateOf<String?>(null) }
     var playingArtwork by remember { mutableStateOf<String?>(null) }
+    var showDownloads by remember { mutableStateOf(false) }
     val resolver = remember { MovieBoxResolver(MovieBoxClient()) }
 
     val activeSource = playingSource
@@ -113,6 +116,14 @@ fun NavigationHost(
         return
     }
 
+    if (showDownloads) {
+        DownloadsScreen(
+            manager = manager,
+            onBack = { showDownloads = false }
+        )
+        return
+    }
+
     val play: (PlayableSource, Map<String, String>, String?, String?) -> Unit =
         { source, headers, title, artwork ->
             playingSource = source
@@ -125,6 +136,14 @@ fun NavigationHost(
         topBar = {
             TopAppBar(
                 title = { Text(text = "TribalFlix") },
+                actions = {
+                    // A labelled button rather than an icon: the download
+                    // icon lives in material-icons-extended, which this app
+                    // does not depend on.
+                    TextButton(onClick = { showDownloads = true }) {
+                        Text(text = "Downloads")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
@@ -163,6 +182,7 @@ fun NavigationHost(
                 is UiState.MovieResolved -> DetailsScreen(
                     movie = s.movie,
                     resolver = resolver,
+                    manager = manager,
                     onPlay = play,
                     onLoadEpisode = viewModel::resolveEpisode,
                     onBack = viewModel::back
@@ -298,13 +318,13 @@ private fun SearchScreen(
 private fun DetailsScreen(
     movie: ResolvedMovie,
     resolver: MovieBoxResolver,
+    manager: DownloadManager,
     onPlay: (PlayableSource, Map<String, String>, String?, String?) -> Unit,
     onLoadEpisode: (String, Int, Int) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val downloader = remember { DownloadManager(context) }
 
     var season by remember { mutableStateOf("1") }
     var episode by remember { mutableStateOf("1") }
@@ -410,30 +430,93 @@ private fun DetailsScreen(
                     // Only a direct MP4 is a real file; a DASH manifest is not
                     // downloadable (saving it would produce an unusable .mpd).
                     if (selected.source.format == "direct") {
+                        // The identity of this download, so the status line
+                        // can show the state of THIS file — this episode at
+                        // this quality — rather than of any download.
+                        //
+                        // A source whose components cannot be identified has
+                        // no key, so no status can be shown for it. The
+                        // download itself reports the problem rather than
+                        // the screen crashing during composition.
+                        val downloadId = remember(selected.source, movie.subjectId) {
+                            runCatching {
+                                DownloadIdentity.of(
+                                    subjectId = movie.subjectId,
+                                    season = selected.source.season,
+                                    episode = selected.source.episode,
+                                    resolution = selected.source.resolutions.firstOrNull()
+                                        ?.trim()?.takeIf { it.isNotBlank() } ?: "unknown"
+                                ).key
+                            }.getOrNull()
+                        }
+                        val allDownloads by manager.downloads.collectAsState(emptyList())
+                        val downloadRow = allDownloads.firstOrNull { it.downloadId == downloadId }
+
                         Button(
                             onClick = {
-                                scope.launch {
-                                    val result = downloader.startDownload(
+                                // Submitted to the manager's own scope: the
+                                // transfer is not a child of this screen, so
+                                // navigating away does not cancel it.
+                                //
+                                // A source that cannot be identified is
+                                // reported rather than allowed to crash the
+                                // app from a tap.
+                                runCatching {
+                                    manager.startDownload(
                                         source = selected.source,
+                                        subjectId = movie.subjectId,
                                         title = movie.title,
-                                        headers = resolver.headersFor(selected.source),
-                                        subjectId = movie.subjectId
+                                        headers = resolver.headersFor(selected.source)
                                     )
-                                    val message = result.fold(
-                                        onSuccess = { file -> "Saved ${file.name}" },
-                                        onFailure = { error ->
-                                            // Include the type: some Android exceptions
-                                            // (e.g. NetworkOnMainThreadException) have a
-                                            // null message.
-                                            "Download failed: ${error.javaClass.simpleName}: ${error.message}"
-                                        }
-                                    )
-                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                }.onFailure { error ->
+                                    Toast.makeText(
+                                        context,
+                                        "Download failed: ${error.message}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(text = "Download")
+                        }
+
+                        downloadRow?.let { row ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = statusText(row),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (row.status == DownloadStatus.PAUSED ||
+                                row.status == DownloadStatus.FAILED
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                manager.restart(
+                                                    source = selected.source,
+                                                    subjectId = movie.subjectId,
+                                                    title = movie.title,
+                                                    headers = resolver.headersFor(selected.source)
+                                                )
+                                            }.onFailure { error ->
+                                                Toast.makeText(
+                                                    context,
+                                                    "Restart failed: ${error.message}",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    // The restart discards the partial and
+                                    // starts again from zero, so the label
+                                    // says what it does.
+                                    Text(text = "Restart from zero")
+                                }
+                            }
                         }
                     } else {
                         Text(

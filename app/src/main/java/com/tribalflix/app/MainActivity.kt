@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.tribalflix.app.api.MovieBoxClient
+import com.tribalflix.app.download.DownloadManager
 import com.tribalflix.app.playback.MovieBoxPlayer
 import com.tribalflix.app.playback.PlayerHolder
 import com.tribalflix.app.repository.MovieBoxRepository
@@ -30,6 +31,11 @@ class MainActivity : ComponentActivity() {
     // Shared with PlaybackService via PlayerHolder, so the on-screen player and
     // the media-session (notification / lock screen) are the same instance.
     private val player: MovieBoxPlayer by lazy { PlayerHolder.get(this) }
+
+    // The download manager is a process-wide singleton: it owns the scope
+    // every download runs in, so a transfer survives the screen that started
+    // it. See DownloadManager.getInstance.
+    private val downloadManager: DownloadManager by lazy { DownloadManager.getInstance(this) }
 
     private var isInPip by mutableStateOf(false)
 
@@ -51,6 +57,7 @@ class MainActivity : ComponentActivity() {
                     NavigationHost(
                         viewModel = viewModel,
                         player = player,
+                        manager = downloadManager,
                         isInPip = isInPip,
                         onEnterPip = ::enterPipIfPlaying
                     )
