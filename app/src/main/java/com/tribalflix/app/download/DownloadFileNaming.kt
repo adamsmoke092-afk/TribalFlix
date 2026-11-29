@@ -64,8 +64,9 @@ object DownloadFileNaming {
      * The trailing hash is derived from the download identity, which makes the
      * name collision-safe. The readable part alone is not unique: two subjects
      * can share a title, and the sanitiser maps different titles onto the same
-     * string ("Fast & Furious" and "Fast and Furious" both become
-     * "Fast_and_Furious").
+     * string ("Fast & Furious" and "Fast @ Furious" both become
+     * "Fast___Furious" — every unsafe character becomes one underscore).
+     * Only the hash separates two downloads whose readable parts match.
      *
      * The hash is deterministic, so the same download always produces the
      * same name — a rename is never needed and a resumed download finds its

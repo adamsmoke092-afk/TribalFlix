@@ -49,15 +49,16 @@ class DownloadFileCollisionTest {
         val first = DownloadIdentity.of("subject-a", 0, 0, "1080p")
         val second = DownloadIdentity.of("subject-b", 0, 0, "1080p")
 
-        // Both sanitise to "Fast_and_Furious".
+        // Both sanitise to "Fast___Furious": the space and the punctuation
+        // each become one underscore.
         assertEquals(
             DownloadFileNaming.sanitizeTitle("Fast & Furious"),
-            DownloadFileNaming.sanitizeTitle("Fast and Furious")
+            DownloadFileNaming.sanitizeTitle("Fast @ Furious")
         )
 
         assertNotEquals(
             DownloadFileNaming.fileNameFor(first, "Fast & Furious"),
-            DownloadFileNaming.fileNameFor(second, "Fast and Furious")
+            DownloadFileNaming.fileNameFor(second, "Fast @ Furious")
         )
     }
 
