@@ -125,16 +125,20 @@ class DownloadLifecycleTest {
         val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val started = CountDownLatch(1)
         val finished = CountDownLatch(1)
+        // The job handle is handed back over a deferred. A plain captured
+        // variable would be written by the caller's thread and read by this
+        // one with nothing ordering the two.
+        val jobHandle = kotlinx.coroutines.CompletableDeferred<Job>()
 
-        var managerJob: Job? = null
         callerScope.launch {
             // What startDownload does: the work is launched in the manager's
             // scope, and only the handle is returned to the caller.
-            managerJob = managerScope.launch {
+            val job = managerScope.launch {
                 started.countDown()
                 Thread.sleep(200)
                 finished.countDown()
             }
+            jobHandle.complete(job)
         }
 
         assertTrue(started.await(5, TimeUnit.SECONDS))
@@ -142,9 +146,17 @@ class DownloadLifecycleTest {
         // The caller goes away — the screen is disposed.
         callerScope.cancel()
 
-        // The transfer keeps running.
+        // The transfer keeps running: it is a child of the manager's scope,
+        // not of the caller's, so cancelling the caller cannot reach it.
         assertTrue(finished.await(5, TimeUnit.SECONDS))
-        assertTrue(managerJob?.isCompleted == true)
+
+        val managerJob = withTimeout(5_000) { jobHandle.await() }
+        // The latch is released from inside the job body, so the job may
+        // still be completing when it is observed. Waiting for it removes
+        // that race.
+        managerJob.join()
+        assertTrue(managerJob.isCompleted)
+        assertFalse(managerJob.isCancelled)
 
         managerScope.cancel()
     }
@@ -153,26 +165,44 @@ class DownloadLifecycleTest {
     fun `a download continues after the caller scope is cancelled`() = runBlocking {
         val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        // The transfer parks on this gate, so the caller's cancellation
+        // arrives while the job is suspended at a suspension point.
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val started = CountDownLatch(1)
+        // The job handle is handed back over a deferred: a plain captured
+        // variable would be written by the caller's thread and read by this
+        // one with nothing ordering the two.
+        val jobHandle = kotlinx.coroutines.CompletableDeferred<Job>()
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
 
         callerScope.launch {
-            managerScope.launch {
-                started.countDown()
+            // What startDownload does: the work is launched in the manager's
+            // scope, and only the handle is returned to the caller.
+            val job = managerScope.launch {
+                started.complete(Unit)
                 gate.await()
             }
+            jobHandle.complete(job)
         }
 
-        assertTrue(started.await(5, TimeUnit.SECONDS))
+        // The manager's job has started and is parked on the gate.
+        withTimeout(5_000) { started.await() }
+        val managerJob = withTimeout(5_000) { jobHandle.await() }
+
+        // The caller goes away — the screen is disposed.
         callerScope.cancel()
 
-        // The manager's job is still active after the caller is gone.
-        withTimeout(5_000) {
-            while (managerScope.coroutineContext[Job]?.isActive != true) {
-                kotlinx.coroutines.delay(10)
-            }
-        }
+        // The transfer job itself is untouched. It belongs to the manager's
+        // scope, so cancelling the caller's scope cannot reach it.
+        assertFalse(managerJob.isCancelled)
+        assertTrue(managerJob.isActive)
+
+        // The transfer is released and finishes normally.
         gate.complete(Unit)
+        managerJob.join()
+
+        assertTrue(managerJob.isCompleted)
+        assertFalse(managerJob.isCancelled)
+
         managerScope.cancel()
     }
 
