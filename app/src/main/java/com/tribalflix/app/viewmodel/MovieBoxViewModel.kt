@@ -2,8 +2,8 @@ package com.tribalflix.app.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tribalflix.app.api.PlayableSource
-import com.tribalflix.app.api.SearchSubject
+import com.tribalflix.app.api.model.PlayableSource
+import com.tribalflix.app.api.model.SearchSubject
 import com.tribalflix.app.player.ResolvedMovie
 import com.tribalflix.app.repository.MovieBoxRepository
 import kotlinx.coroutines.flow.MutableStateFlow

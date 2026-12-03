@@ -17,8 +17,8 @@ import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
-import com.tribalflix.app.api.CaptionTrack
-import com.tribalflix.app.api.PlayableSource
+import com.tribalflix.app.api.model.CaptionTrack
+import com.tribalflix.app.api.model.PlayableSource
 
 /**
  * Media3 ExoPlayer wrapper for TribalFlix playback.

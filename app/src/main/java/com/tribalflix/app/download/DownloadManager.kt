@@ -2,7 +2,7 @@ package com.tribalflix.app.download
 
 import android.content.Context
 import android.os.Environment
-import com.tribalflix.app.api.PlayableSource
+import com.tribalflix.app.api.model.PlayableSource
 import java.io.File
 import java.io.IOException
 import java.util.UUID

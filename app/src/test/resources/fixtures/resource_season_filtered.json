@@ -1,0 +1,20 @@
+{
+  "list": [
+    {
+      "resourceId": "e-1",
+      "resourceLink": "https://cdn.example.com/mp4/s1e1.mp4",
+      "resolution": 720,
+      "se": 1,
+      "ep": 1,
+      "size": 10
+    },
+    {
+      "resourceId": "e-2",
+      "resourceLink": "https://cdn.example.com/mp4/s2e1.mp4",
+      "resolution": 720,
+      "se": 2,
+      "ep": 1,
+      "size": 20
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "list": [
+    {
+      "resourceId": "r-1",
+      "resourceLink": "https://cdn.example.com/mp4/a.mp4",
+      "resolution": 1080,
+      "se": 0,
+      "ep": 0,
+      "codecName": "h264",
+      "size": 1234
+    },
+    {
+      "id": "r-2",
+      "resourceLink": "https://cdn.example.com/mp4/b.mp4",
+      "resolution": 720,
+      "se": 0,
+      "ep": 0,
+      "codec": "h264",
+      "size": 5678
+    },
+    {
+      "resourceId": "r-3",
+      "resourceLink": "https://cdn.example.com/notice.mp4",
+      "resolution": 480,
+      "se": 0,
+      "ep": 0,
+      "size": 99
+    }
+  ]
+}

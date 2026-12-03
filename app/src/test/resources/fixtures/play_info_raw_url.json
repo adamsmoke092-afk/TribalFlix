@@ -1,0 +1,12 @@
+{
+  "streams": [
+    {
+      "id": "s-dash-1",
+      "format": "DASH",
+      "codecName": "h264",
+      "resolutions": "1080,720",
+      "url": "https://cdn.example.com/dash/manifest.mpd",
+      "signCookie": ""
+    }
+  ]
+}

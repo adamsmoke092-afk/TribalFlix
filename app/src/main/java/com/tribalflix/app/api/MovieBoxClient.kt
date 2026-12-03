@@ -1,6 +1,8 @@
 package com.tribalflix.app.api
 
 import com.tribalflix.app.crypto.*
+import com.tribalflix.app.api.model.CaptionTrack
+import com.tribalflix.app.api.model.SearchSubject
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -8,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.Proxy
-import java.net.URLEncoder
 import kotlin.random.Random
 import java.util.*
 import java.util.concurrent.TimeUnit
@@ -32,15 +33,6 @@ internal val DEFAULT_HOST_POOL: List<String> = listOf(
     "https://api.inmoviebox.com",
 )
 
-internal val PATH_VISITOR_LOGIN = "/wefeed-mobile-bff/user-api/visitor-login"
-internal val PATH_SEARCH_V2 = "/wefeed-mobile-bff/subject-api/search/v2"
-internal val PATH_SUBJECT_GET = "/wefeed-mobile-bff/subject-api/get"
-internal val PATH_SEASON_INFO = "/wefeed-mobile-bff/subject-api/season-info"
-internal val PATH_PLAY_INFO_V2 = "/wefeed-mobile-bff/subject-api/play-info/v2"
-internal val PATH_RESOURCE = "/wefeed-mobile-bff/subject-api/resource"
-internal val PATH_RESOURCE_POSITION_V2 = "/wefeed-mobile-bff/subject-api/resource-position/v2"
-internal val PATH_EXT_CAPTIONS = "/wefeed-mobile-bff/subject-api/get-ext-captions"
-
 data class DeviceProfile(
     val userAgent: String,
     val clientInfo: Map<String, Any>
@@ -52,62 +44,24 @@ data class VisitorLoginResult(
     val expiresAt: Long?
 )
 
-data class SearchSubject(
-    val subjectId: String,
-    val title: String?,
-    val poster: String?,
-    val subjectType: Int = 1,
-    val year: Int? = null,
-    val rating: Double? = null,
-    val synopsis: String? = null
-)
-
-data class PlayableSource(
-    val id: String,
-    val format: String,
-    val codec: String?,
-    val resolutions: List<String>,
-    val url: String,
-    val cookie: String?,
-    val referer: String,
-    val userAgent: String,
-    val resourceId: String? = null,
-    val sizeBytes: Long? = null,
-    val subtitleUrl: String? = null,
-    /**
-     * Season this stream belongs to, 0 for a movie.
-     *
-     * Carried on the source so a download can identify itself without
-     * consulting the screen that happened to be open. The resource list
-     * reports the season and episode of every entry, and that per-entry
-     * value — not the season/episode the caller asked for — is what the
-     * file actually is.
-     */
-    val season: Int = 0,
-    /** Episode this stream belongs to, 0 for a movie. */
-    val episode: Int = 0
-)
-
-data class CaptionTrack(
-    val language: String,
-    val url: String,
-    val size: Int
-)
-
-data class ResolvedSources(
-    val subjectId: String,
-    val season: Int,
-    val episode: Int,
-    val dashStreams: List<PlayableSource> = emptyList(),
-    val directStreams: List<PlayableSource> = emptyList(),
-    val subtitles: List<CaptionTrack> = emptyList()
-)
-
+/**
+ * The transport client.
+ *
+ * **Stage 1.** It implements [MovieBoxSourceApi] — the seam the resolver
+ * depends on — and it keeps exactly one method per endpoint. It does not
+ * orchestrate: the aggregation that used to live here now lives in the
+ * resolver (§4.1), and the URL construction lives in [EndpointUrls].
+ *
+ * Signing, session handling and host failover are untouched.
+ */
 class MovieBoxClient(
     private val hostPool: List<String> = DEFAULT_HOST_POOL,
     private val deviceProfile: DeviceProfile = generateDeviceProfile(),
     private val spoofedIp: String = randomSpoofedIp()
-) {
+) : MovieBoxSourceApi {
+
+    /** The device profile's User-Agent — the one every signed request and every source carries. */
+    override val userAgent: String get() = deviceProfile.userAgent
 
     /**
      * Diagnostic: header names + value lengths OkHttp actually put on the wire.
@@ -158,7 +112,7 @@ class MovieBoxClient(
         VisitorLoginResult(token = token, userId = uid, expiresAt = exp)
     }
 
-    suspend fun ensureSession(): String {
+    override suspend fun ensureSession(): String {
         val now = System.currentTimeMillis() / 1000
         if (token != null && (expiresAt == 0L || now + 60 < expiresAt)) {
             return token!!
@@ -173,13 +127,13 @@ class MovieBoxClient(
             payload.put("page", page)
             payload.put("perPage", perPage)
             payload.put("subjectType", 0)
-            val response = request("POST", PATH_SEARCH_V2, payload.toString())
+            val response = request("POST", searchPath(), payload.toString())
             parseSearchSubjects(response)
         }
 
-    suspend fun getDetails(subjectId: String): JSONObject =
+    override suspend fun getDetails(subjectId: String): JSONObject =
         withContext(Dispatchers.IO) {
-            val path = "$PATH_SUBJECT_GET?subjectId=$subjectId"
+            val path = detailsPath(subjectId)
             val details = request("GET", path, null)
             // client.py attaches season-info for TV series (subjectType == 2).
             val subject = details.optJSONObject("subject") ?: details
@@ -194,57 +148,41 @@ class MovieBoxClient(
             details
         }
 
-    suspend fun getSeasonInfo(subjectId: String): JSONObject =
+    override suspend fun getSeasonInfo(subjectId: String): JSONObject =
         withContext(Dispatchers.IO) {
-            val path = "$PATH_SEASON_INFO?subjectId=$subjectId"
-            request("GET", path, null)
+            request("GET", seasonInfoPath(subjectId), null)
         }
 
-    suspend fun getPlayInfo(subjectId: String, season: Int = 0, episode: Int = 0): JSONObject =
+    override suspend fun getPlayInfo(subjectId: String, season: Int, episode: Int): JSONObject =
         withContext(Dispatchers.IO) {
-            val path = if (season == 0 && episode == 0) {
-                "$PATH_PLAY_INFO_V2?subjectId=$subjectId"
-            } else {
-                "$PATH_PLAY_INFO_V2?subjectId=$subjectId&se=$season&ep=$episode"
-            }
-            request("GET", path, null)
+            request("GET", playInfoPath(subjectId, season, episode), null)
         }
 
-    suspend fun getResources(
+    override suspend fun getResources(
         subjectId: String,
-        season: Int = 0,
-        episode: Int = 0,
-        page: Int = 1,
-        perPage: Int = 20,
-        resolution: Int? = null
+        season: Int,
+        episode: Int,
+        page: Int,
+        perPage: Int,
+        resolution: Int?
     ): JSONObject =
         withContext(Dispatchers.IO) {
-            val resStr = if (resolution != null) "&resolution=$resolution" else ""
-            val path = if (season == 0 && episode == 0) {
-                "$PATH_RESOURCE?subjectId=$subjectId&page=$page&perPage=$perPage$resStr"
-            } else {
-                "$PATH_RESOURCE?subjectId=$subjectId&se=$season&ep=$episode&page=$page&perPage=$perPage$resStr"
-            }
+            val path = resourcesPath(subjectId, season, episode, page, perPage, resolution)
             request("GET", path, null)
         }
 
-    suspend fun recoverResourcePosition(
+    override suspend fun recoverResourcePosition(
         subjectId: String,
         resourceId: String,
         failedUrl: String
     ): JSONObject =
         withContext(Dispatchers.IO) {
-            val q = "subjectId=${URLEncoder.encode(subjectId, "UTF-8")}&" +
-                "resourceId=${URLEncoder.encode(resourceId, "UTF-8")}&" +
-                "failUrl=${URLEncoder.encode(failedUrl, "UTF-8")}&" +
-                "failCode=404&resourceNum=0&isVip=true"
-            val path = "$PATH_RESOURCE_POSITION_V2?$q"
-            request("GET", path, null)
+            request("GET", recoveryPath(subjectId, resourceId, failedUrl), null)
         }
 
-    suspend fun getExtCaptions(subjectId: String, resourceId: String): List<CaptionTrack> =
+    override suspend fun getExtCaptions(subjectId: String, resourceId: String): List<CaptionTrack> =
         withContext(Dispatchers.IO) {
-            val path = "$PATH_EXT_CAPTIONS?subjectId=$subjectId&resourceId=$resourceId"
+            val path = captionsPath(subjectId, resourceId)
             try {
                 val response = request("GET", path, null)
                 val extCaptions = response.optJSONArray("extCaptions")
@@ -266,152 +204,6 @@ class MovieBoxClient(
             } catch (e: Exception) {
                 emptyList()
             }
-        }
-
-    suspend fun getAllPlayableSources(
-        subjectId: String,
-        season: Int = 0,
-        episode: Int = 0
-    ): ResolvedSources =
-        withContext(Dispatchers.IO) {
-            ensureSession()
-            val dashStreams = mutableListOf<PlayableSource>()
-
-            // 1. DASH manifests from play-info/v2
-            try {
-                val playInfo = getPlayInfo(subjectId, season, episode)
-                val streams = playInfo.optJSONArray("streams")
-                if (streams != null) {
-                    for (i in 0 until streams.length()) {
-                        val s = streams.getJSONObject(i)
-                        val rawUrl = s.optString("url", "")
-                        val signCookie = s.optString("signCookie", "")
-                        val resStr = s.optString("resolutions", "1080,720,480")
-
-                        var manifestUrl: String? = null
-
-                        if (signCookie.contains("urlprefix=")) {
-                            manifestUrl = extractEdgeCacheManifest(signCookie)
-                        }
-                        if (manifestUrl == null && signCookie.contains("CloudFront-Policy=")) {
-                            manifestUrl = extractCloudFrontManifest(signCookie)
-                        }
-                        if (manifestUrl == null && rawUrl.isNotBlank() && !isPlaceholderUrl(rawUrl)) {
-                            manifestUrl = rawUrl
-                        }
-
-                        manifestUrl?.let { url ->
-                            val resList = resStr.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                            dashStreams.add(PlayableSource(
-                                id = s.optString("id", ""),
-                                format = s.optString("format", "DASH"),
-                                codec = s.optString("codecName", s.optString("codec", null)),
-                                resolutions = resList,
-                                url = url,
-                                cookie = signCookie.takeIf { it.isNotBlank() },
-                                referer = STREAM_REFERER,
-                                userAgent = deviceProfile.userAgent,
-                                // The DASH manifest is requested for a specific
-                                // season/episode, so it carries those.
-                                season = season,
-                                episode = episode
-                            ))
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                // swallow; direct streams may still work
-            }
-
-            // 2. Direct MP4 resources
-            val directStreams = mutableListOf<PlayableSource>()
-            // Caption cache keyed by resourceId — captions are per-resource,
-            // so fetch once and reuse for every stream sharing that id.
-            val captionCache = mutableMapOf<String, List<CaptionTrack>>()
-
-            try {
-                val resData = getResources(subjectId, season, episode, page = 1, perPage = 20)
-                val items = resData.optJSONArray("list")
-                if (items != null) {
-                    for (i in 0 until items.length()) {
-                        val item = items.getJSONObject(i)
-                        val link = item.optString("resourceLink", item.optString("url", ""))
-                        val resId = item.optString("resourceId", item.optString("id", ""))
-                        val resNum = item.optInt("resolution", 1080)
-                        val se = item.optInt("se", 0)
-                        val ep = item.optInt("ep", 0)
-
-                        if ((season != 0 || episode != 0) && (se != season || ep != episode)) continue
-
-                        var resolvedLink = link
-                        if (isPlaceholderUrl(link) && resId.isNotBlank()) {
-                            try {
-                                val recovered = recoverResourcePosition(subjectId, resId, link)
-                                val rList = recovered.optJSONArray("list")
-                                if (rList != null) {
-                                    for (j in 0 until rList.length()) {
-                                        val cand = rList.getJSONObject(j)
-                                        val candId = cand.optString("resourceId", cand.optString("id", ""))
-                                        val candLink = cand.optString("resourceLink", cand.optString("url", ""))
-                                        if (candId == resId && candLink.isNotBlank() && !isPlaceholderUrl(candLink)) {
-                                            resolvedLink = candLink
-                                            break
-                                        }
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                // ignore
-                            }
-                        }
-
-                        if (resolvedLink.isNotBlank() && !isPlaceholderUrl(resolvedLink)) {
-                            // Pick the best caption track for this resource:
-                            // English preferred, else the first available.
-                            val captionUrl = captionCache.getOrPut(resId) {
-                                if (resId.isBlank()) emptyList() else getExtCaptions(subjectId, resId)
-                            }
-                            val subtitleUrl = captionUrl
-                                .firstOrNull { it.language.lowercase().contains("en") }
-                                ?.url
-                                ?: captionUrl.firstOrNull()?.url
-
-                            directStreams.add(PlayableSource(
-                                id = resId,
-                                format = "direct",
-                                codec = item.optString("codecName", item.optString("codec", "h264")),
-                                resolutions = listOf("${resNum}p"),
-                                url = resolvedLink,
-                                cookie = null,
-                                // Direct MP4 rejects the DASH Referer with HTTP 429
-                                // (FINDINGS.md §5.2) — only the User-Agent is allowed.
-                                referer = "",
-                                userAgent = deviceProfile.userAgent,
-                                resourceId = resId.takeIf { it.isNotBlank() },
-                                sizeBytes = item.optLong("size"),
-                                subtitleUrl = subtitleUrl,
-                                // The season/episode THIS resource entry
-                                // declares. For a series resolved as a whole
-                                // the entries span every episode, and this is
-                                // the value that says which episode the file
-                                // actually is.
-                                season = se,
-                                episode = ep
-                            ))
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                // swallow
-            }
-
-            ResolvedSources(
-                subjectId = subjectId,
-                season = season,
-                episode = episode,
-                dashStreams = dashStreams,
-                directStreams = directStreams,
-                subtitles = emptyList() // subtitles are now per-source via subtitleUrl
-            )
         }
 
     private suspend fun request(method: String, pathAndQuery: String, body: String?): JSONObject {
@@ -696,39 +488,6 @@ private fun randomSpoofedIp(): String {
     )
     val p = prefixes.random()
     return "$p.${Random.nextInt(1, 255)}.${Random.nextInt(1, 255)}"
-}
-
-/** Extracts MPD URL from Edge-Cache signed cookie (urlprefix=...). */
-fun extractEdgeCacheManifest(signCookie: String): String? {
-    try {
-        val part = signCookie
-            .split("urlprefix=")[1]
-            .split(";")[0]
-            .split(":")[0]
-        val pad = (4 - part.length % 4) % 4
-        val norm = part.replace("-", "+").replace("_", "/") + "=".repeat(pad)
-        val decUrl = String(java.util.Base64.getDecoder().decode(norm)).removeSuffix("*/")
-        return if ("/dash/" in decUrl) "$decUrl/index.mpd" else null
-    } catch (e: Exception) {
-        return null
-    }
-}
-
-/** Extracts MPD URL from CloudFront-Policy cookie. */
-fun extractCloudFrontManifest(signCookie: String): String? {
-    try {
-        val part = signCookie
-            .split("CloudFront-Policy=")[1]
-            .split(";")[0]
-            .trim()
-        val pad = (4 - part.length % 4) % 4
-        val norm = part.replace("-", "+").replace("_", "=").replace("~", "/") + "=".repeat(pad)
-        val policy = JSONObject(String(java.util.Base64.getDecoder().decode(norm)))
-        val resource = policy.optJSONArray("Statement")?.optJSONObject(0)?.optString("Resource", "") ?: ""
-        return if ("/dash/" in resource) resource.removeSuffix("*/") + "/index.mpd" else null
-    } catch (e: Exception) {
-        return null
-    }
 }
 
 /**

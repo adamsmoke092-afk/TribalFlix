@@ -1,7 +1,7 @@
 package com.tribalflix.app.repository
 
 import com.tribalflix.app.api.MovieBoxClient
-import com.tribalflix.app.api.SearchSubject
+import com.tribalflix.app.api.model.SearchSubject
 import com.tribalflix.app.player.MovieBoxResolver
 import com.tribalflix.app.player.ResolvedMovie
 import kotlinx.coroutines.Dispatchers

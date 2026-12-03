@@ -1,0 +1,13 @@
+{
+  "subject": {
+    "subjectId": "sub-1",
+    "subjectType": 1,
+    "title": "Baseline Movie",
+    "cover": {
+      "url": "https://cdn.example.com/poster.jpg"
+    },
+    "releaseDate": "2020-01-01",
+    "imdbRatingValue": 7.5,
+    "synopsis": "A synthetic subject used by the Stage 1 baseline test."
+  }
+}

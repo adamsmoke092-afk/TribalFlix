@@ -80,6 +80,11 @@ dependencies {
     // Test-only: lets the download lifecycle tests drive coroutines with a
     // controlled scheduler. Matches the coroutines version above.
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.0")
+    // Test-only: Android's org.json is a platform stub that throws
+    // "not mocked" in a JVM unit test, so the parser and resolver tests
+    // need a real implementation on the test classpath. The app's runtime
+    // org.json is unchanged — it still comes from the platform.
+    testImplementation("org.json:json:20240303")
 }
 
 // Room exports the schema JSON here so a migration can be checked against

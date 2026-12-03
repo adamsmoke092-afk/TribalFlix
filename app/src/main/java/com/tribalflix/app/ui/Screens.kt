@@ -65,8 +65,8 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.tribalflix.app.api.MovieBoxClient
-import com.tribalflix.app.api.PlayableSource
-import com.tribalflix.app.api.SearchSubject
+import com.tribalflix.app.api.model.PlayableSource
+import com.tribalflix.app.api.model.SearchSubject
 import com.tribalflix.app.download.DownloadIdentity
 import com.tribalflix.app.download.DownloadManager
 import com.tribalflix.app.download.DownloadStatus
