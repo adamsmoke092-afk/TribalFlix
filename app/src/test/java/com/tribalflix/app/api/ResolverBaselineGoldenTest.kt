@@ -94,7 +94,10 @@ class ResolverBaselineGoldenTest {
         assertEquals("h264", second.codec)
 
         // The placeholder link was replaced by the recovery body's link.
-        val third = movie.directStreams[2]
+        // NOTE the names: `ResolvedMovie` exposes `directSources`; the
+        // `ResolvedSources` the aggregation returns calls the same list
+        // `directStreams` — the resolver maps one to the other.
+        val third = movie.directSources[2]
         assertEquals("r-3", third.id)
         assertEquals(listOf("480p"), third.resolutions)
         assertEquals("https://cdn.example.com/mp4/c.mp4", third.url)
