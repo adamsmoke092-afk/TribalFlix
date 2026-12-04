@@ -1,5 +1,6 @@
 package com.tribalflix.app.api.parsing
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -173,7 +174,9 @@ class ResourceIdentifierTest {
         assertEquals(false, isUsableIdentifierValue(0.0))
         assertEquals(false, isUsableIdentifierValue(-0.0))
         assertEquals(false, isUsableIdentifierValue(JSONObject()))
-        assertEquals(false, isUsableIdentifierValue(JSONObject("""[1]""")))
+        // A JSON ARRAY value — built with JSONArray, because JSONObject's
+        // text constructor only accepts an object and throws on an array.
+        assertEquals(false, isUsableIdentifierValue(JSONArray("""[1]""")))
         assertEquals(true, isUsableIdentifierValue("abc"))
         assertEquals(true, isUsableIdentifierValue("  "))
         assertEquals(true, isUsableIdentifierValue(1080))

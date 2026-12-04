@@ -41,7 +41,17 @@ import org.json.JSONObject
  * **rules** live in one place, in the parsing layer (§4.1).
  */
 data class SeasonResolution(
-    /** The wire value verbatim — the API may send an integer or a string. */
+    /**
+     * The wire value verbatim — the API may send an integer or a string.
+     *
+     * **It may hold `JSONObject.NULL`.** The value is kept exactly as it
+     * arrived, and an explicit JSON `null` arrives as the org.json
+     * sentinel — which is **not** a Kotlin `null`. A consumer that tests
+     * `value == null` would be misled; `ResolutionValue.isFalsy` is the
+     * correct way to ask whether the wire value was falsy, and the
+     * **label** and the **integral** value are already the fallback-resolved
+     * ones.
+     */
     val value: Any?,
     /**
      * The display label — the reference's exact rule
@@ -88,7 +98,15 @@ sealed interface EpisodeNumbersField {
     /** The key is **present** and its value is JSON `null`. */
     object Null : EpisodeNumbersField
 
-    /** The key is **present** but its value is not an array. */
+    /**
+     * The key is **present** but its value is not a valid episode list —
+     * not an array at all, or an array containing a **malformed entry**.
+     * [type] names the JSON type of the offending value.
+     *
+     * A malformed entry invalidates the **whole** list: silently dropping
+     * it would edit a list the plan calls authoritative and could authorise
+     * an episode the API never declared (§8.4.1).
+     */
     data class Invalid(val type: String) : EpisodeNumbersField
 
     /** The key is **present** and its value is an array — possibly empty. */

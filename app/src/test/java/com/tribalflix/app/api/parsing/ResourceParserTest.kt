@@ -57,7 +57,11 @@ class ResourceParserTest {
 
     @Test
     fun `an empty resolution falls back to 1080`() {
-        val e = entry(""""resolution":"""")
+        // The value is the EMPTY STRING. It is written as an escaped
+        // literal because the raw-string form would end the fragment
+        // before the value's closing quote and produce invalid JSON
+        // ({"resourceId":"r-1","resolution":}).
+        val e = entry("\"resolution\":\"\"")
         assertEquals("1080p", resolutionLabel(e))
         assertEquals(1080, resolutionIntegral(e))
     }
@@ -150,6 +154,15 @@ class ResourceParserTest {
     fun `a container codec is not silently stringified`() {
         assertNull(codecOf(JSONObject("""{"codecName":{"a":1}}""")))
         assertNull(codecOf(JSONObject("""{"codecName":[1]}""")))
+    }
+
+    @Test
+    fun `a numeric codec produces its canonical text`() {
+        assertEquals("1234", codecOf(JSONObject("""{"codecName":1234}""")))
+        // A float is rendered in its canonical plain text, the same rule the
+        // identifier key uses.
+        assertEquals("1234", codecOf(JSONObject("""{"codecName":1234.0}""")))
+        assertEquals("1234.5", codecOf(JSONObject("""{"codecName":1234.5}""")))
     }
 
     // ---- the link rule (§7.5.1) -------------------------------------------
