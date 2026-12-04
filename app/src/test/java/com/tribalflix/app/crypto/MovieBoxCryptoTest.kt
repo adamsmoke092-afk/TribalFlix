@@ -173,9 +173,13 @@ class MovieBoxCryptoTest {
         val build = generateXClientBuild(ts)
         val stamp = build.substringBefore(".")
         // {seconds}{ms:03d}000{random 0-999}
+        // The message is the FIRST argument: JUnit's Assert.assertTrue takes
+        // (String message, boolean condition), so the trailing-lambda form
+        // does not compile against it.
         assertTrue(
+            "unexpected stamp: $stamp",
             stamp.matches(Regex("""\d{10}123000\d{1,3}"""))
-        ) { "unexpected stamp: $stamp" }
+        )
         assertEquals(32, build.substringAfterLast(".").length)
     }
 
