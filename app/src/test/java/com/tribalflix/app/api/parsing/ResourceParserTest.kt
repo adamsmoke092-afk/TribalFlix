@@ -57,7 +57,11 @@ class ResourceParserTest {
 
     @Test
     fun `an empty resolution falls back to 1080`() {
-        val e = entry(""""resolution":"""")
+        // The value is the EMPTY STRING. It is written as an escaped
+        // literal because the raw-string form would end the fragment
+        // before the value's closing quote and produce invalid JSON
+        // ({"resourceId":"r-1","resolution":}).
+        val e = entry("\"resolution\":\"\"")
         assertEquals("1080p", resolutionLabel(e))
         assertEquals(1080, resolutionIntegral(e))
     }

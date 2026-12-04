@@ -59,15 +59,20 @@ class MovieBoxCryptoTest {
     @Test
     fun `the body hash covers only the first 102400 bytes`() {
         // Two bodies that share their first 102400 bytes but differ after
-        // it: the HASH line must be identical and the LENGTH line must not.
+        // it. Both have the SAME length, so the LENGTH line is identical —
+        // and the HASH line is identical too, because the hash covers only
+        // the first 102400 bytes. The bodies' own full-length digests
+        // differ, which is what proves the truncation.
         val shared = "x".repeat(102_400)
         val a = buildCanonicalString("POST", null, null, url, shared + "a", ts)
         val b = buildCanonicalString("POST", null, null, url, shared + "b", ts)
         val aLines = a.split("\n")
         val bLines = b.split("\n")
         assertEquals(aLines[5], bLines[5])
-        assertTrue(aLines[3] != bLines[3])
+        assertEquals(aLines[3], bLines[3])
         assertEquals((102_401).toString(), aLines[3])
+        // The counter-proof: the FULL bodies are not what is hashed.
+        assertTrue(md5(shared + "a") != md5(shared + "b"))
     }
 
     @Test
@@ -127,7 +132,16 @@ class MovieBoxCryptoTest {
         assertTrue(base != generateXTrSignature(
             "POST", "application/json", "application/json", url, """{"a":1}""", ts + 1
         ))
+        // The PATH is signed, so a different path gives a different signature.
         assertTrue(base != generateXTrSignature(
+            "POST", "application/json", "application/json",
+            "https://api6.aoneroom.com/wefeed-mobile-bff/subject-api/get?subjectId=abd",
+            """{"a":1}""", ts
+        ))
+        // The HOST is NOT signed: the canonical string is the path plus the
+        // sorted query, which is what lets the 7-host pool fail over without
+        // re-signing every request.
+        assertEquals(base, generateXTrSignature(
             "POST", "application/json", "application/json",
             "https://api5.aoneroom.com/wefeed-mobile-bff/subject-api/get?subjectId=abc",
             """{"a":1}""", ts
