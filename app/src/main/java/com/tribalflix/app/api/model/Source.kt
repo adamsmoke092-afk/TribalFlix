@@ -3,10 +3,14 @@ package com.tribalflix.app.api.model
 /**
  * The source models, moved out of the transport file.
  *
- * **Stage 1.** Moved verbatim — no field is added, renamed or removed. The
- * fields the later stages add (`seriesSeasonCount`, `subtitleTracks`,
- * `errors`, `seasons`) arrive with the stage that introduces them, so this
- * move changes no consumer's behaviour.
+ * **Stage 1.** Moved verbatim — no field was added, renamed or removed, so
+ * the move changed no consumer's behaviour.
+ *
+ * **Stage 3.** One field added, **defaulted** (§5.6): `SearchSubject`
+ * gains `seriesSeasonCount`, so the parsed value is not lost and no caller
+ * breaks. The fields the later stages add (`subtitleTracks` on
+ * `PlayableSource`, `errors` and `seasons` on `ResolvedMovie`) still arrive
+ * with the stage that introduces them.
  */
 
 /** One search result, as the existing UI reads it. */
@@ -17,7 +21,15 @@ data class SearchSubject(
     val subjectType: Int = 1,
     val year: Int? = null,
     val rating: Double? = null,
-    val synopsis: String? = null
+    val synopsis: String? = null,
+    /**
+     * The number of seasons, when the API sent one (`seNum` | `season`,
+     * `search.py:46`).
+     *
+     * **Added, defaulted** (§5.6): the parsed value must not be lost, and a
+     * defaulted member breaks no caller.
+     */
+    val seriesSeasonCount: Int? = null
 )
 
 /** One playable stream — an adaptive manifest or a direct MP4. */
