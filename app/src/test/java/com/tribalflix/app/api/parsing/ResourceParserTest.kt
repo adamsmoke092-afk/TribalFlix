@@ -152,6 +152,15 @@ class ResourceParserTest {
         assertNull(codecOf(JSONObject("""{"codecName":[1]}""")))
     }
 
+    @Test
+    fun `a numeric codec produces its canonical text`() {
+        assertEquals("1234", codecOf(JSONObject("""{"codecName":1234}""")))
+        // A float is rendered in its canonical plain text, the same rule the
+        // identifier key uses.
+        assertEquals("1234", codecOf(JSONObject("""{"codecName":1234.0}""")))
+        assertEquals("1234.5", codecOf(JSONObject("""{"codecName":1234.5}""")))
+    }
+
     // ---- the link rule (§7.5.1) -------------------------------------------
 
     @Test

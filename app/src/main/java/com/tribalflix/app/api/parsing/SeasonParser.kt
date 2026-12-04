@@ -6,6 +6,8 @@ import com.tribalflix.app.api.model.SeasonSummary
 import com.tribalflix.app.api.model.TargetValidation
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.BigInteger
 
 /**
  * The season structure — the `seasons[]` of the season-info body — and the
@@ -34,11 +36,11 @@ internal fun parseSeasons(body: JSONObject): List<SeasonSummary> {
     for (i in 0 until list.length()) {
         val season = list.optJSONObject(i) ?: continue
         val number = season.opt("se")
-        val seasonNumber = when (number) {
-            is Number -> number.toInt()
-            is String -> number.toIntOrNull()
-            else -> null
-        } ?: continue
+        // A season number must be an actual JSON NUMBER whose value is
+        // whole. A fraction and a numeric string are both rejected — a
+        // season is never truncated into a plausible number, and one that
+        // cannot be read is skipped rather than guessed at.
+        val seasonNumber = wholeNumberOrNull(number) ?: continue
         out += SeasonSummary(
             season = seasonNumber,
             maxEpisode = positiveInt(season.opt("maxEp")),
@@ -60,6 +62,12 @@ internal fun parseSeasons(body: JSONObject): List<SeasonSummary> {
  *  - **present but not an array** → [EpisodeNumbersField.Invalid];
  *  - **an array** → [EpisodeNumbersField.Listed] — possibly EMPTY, which
  *    declares a zero-episode season.
+ *
+ * **A malformed ENTRY invalidates the whole list.** `[1, "x", 3]` and
+ * `[1, 2.7]` are [EpisodeNumbersField.Invalid], not a shortened list:
+ * silently dropping the bad entry would edit a list the plan calls
+ * authoritative (§8.4.1) and — worse — could **authorise** an episode the
+ * API never declared. The list is either wholly readable or invalid.
  */
 internal fun parseEpisodeNumbers(season: JSONObject): EpisodeNumbersField {
     if (!season.has("episodeNumbers")) return EpisodeNumbersField.Absent
@@ -69,11 +77,8 @@ internal fun parseEpisodeNumbers(season: JSONObject): EpisodeNumbersField {
     val values = mutableListOf<Int>()
     for (i in 0 until array.length()) {
         val item = array.opt(i)
-        val number = when (item) {
-            is Number -> item.toInt()
-            is String -> item.toIntOrNull()
-            else -> null
-        } ?: continue
+        val number = wholeNumberOrNull(item)
+            ?: return EpisodeNumbersField.Invalid(typeName(item))
         values += number
     }
     return EpisodeNumbersField.Listed(values)
@@ -126,6 +131,13 @@ internal fun parseSeasonResolution(r: JSONObject): SeasonResolution {
  * `episode == 0` is the "no episode requested" signal, never a literal
  * request; the default is chosen **from the metadata** and then validated
  * by the same rule as an explicit episode.
+ *
+ * **Duplicate season numbers.** The plan is silent about a structure that
+ * declares the same `se` twice. The existing behaviour is preserved: the
+ * **first** matching season wins and the later duplicate is ignored. No new
+ * duplicate-handling policy is invented here — the limitation is recorded
+ * instead, and the structure remains raw in `SeasonSummary.raw` for
+ * inspection.
  */
 internal fun validateTarget(
     seasons: List<SeasonSummary>,
@@ -206,24 +218,63 @@ internal fun validateTarget(
 }
 
 /**
- * A **positive integer**, or null.
+ * A JSON value as a whole number within the `Int` range, or null.
  *
- * `maxEp` is only usable as a fallback when it is a positive integer: a
- * missing field, JSON null, a non-numeric value, zero and a negative value
- * all mean "no declared range".
+ * **One rule for every integer the season structure carries** — `maxEp`,
+ * `se` and each `episodeNumbers` entry:
+ *
+ *  - only an actual JSON **number** is accepted. A numeric STRING is
+ *    rejected: these fields are numbers in the API's contract, and `"10"`
+ *    is a different value. (§8.4.1 — a string `maxEp` is "non-numeric", so
+ *    no declared range exists; §13.2.1 case 35 says so outright.)
+ *  - a floating-point number is accepted **only when its value is whole**
+ *    (10.0 → 10). A fraction (10.7) is rejected — never truncated.
+ *  - a value outside the `Int` range is rejected — never wrapped. The
+ *    `toInt()` of 4294967297 is 1, which would fabricate a one-episode
+ *    season out of a large number.
+ *  - booleans, null, strings and containers are rejected.
+ *
+ * **This is deliberately NOT the resolution rule.** `ResolutionValue.integral`
+ * in `ResourceParser.kt` is different on purpose: §5.2 makes a digits-only
+ * string ("1080") an integral *resolution*, because the API sends the
+ * resolution as a string. The season metadata's numbers are numbers.
  */
-private fun positiveInt(value: Any?): Int? {
+internal fun wholeNumberOrNull(value: Any?): Int? {
     if (value === JSONObject.NULL || value == null) return null
-    val number = when (value) {
-        is Number -> value.toInt()
-        is String -> value.toIntOrNull()
+    val asLong: Long? = when (value) {
+        is Int -> value.toLong()
+        is Long -> value
+        is BigInteger -> if (value.bitLength() <= 63) value.toLong() else null
+        is BigDecimal -> try {
+            // Exact: a BigDecimal carries a fractional part only when it has
+            // one, and toBigIntegerExact() says so rather than truncating.
+            value.toBigIntegerExact().let { if (it.bitLength() <= 63) it.toLong() else null }
+        } catch (e: ArithmeticException) {
+            null
+        }
+        is Double -> if (value.isFinite() && value % 1.0 == 0.0) value.toLong() else null
+        is Float -> if (value.isFinite() && value % 1.0f == 0.0f) value.toLong() else null
         else -> null
-    } ?: return null
-    return number.takeIf { it > 0 }
+    }
+    return asLong?.takeIf { it in INT_MIN..INT_MAX }?.toInt()
 }
 
+private const val INT_MIN = -2147483648L
+private const val INT_MAX = 2147483647L
+
+/**
+ * A **positive** whole number, or null.
+ *
+ * `maxEp` is only usable as a fallback when it is a positive integer: a
+ * missing field, JSON null, a **string**, a **fraction**, a boolean, zero
+ * and a negative value all mean "no declared range" (§5.2, §8.4.1).
+ */
+private fun positiveInt(value: Any?): Int? =
+    wholeNumberOrNull(value)?.takeIf { it > 0 }
+
 /** The JSON type's name, for the "invalid metadata" message. */
-private fun typeName(value: Any): String = when (value) {
+private fun typeName(value: Any?): String = when (value) {
+    null -> "null"
     is JSONObject -> "object"
     is JSONArray -> "array"
     is String -> "string"

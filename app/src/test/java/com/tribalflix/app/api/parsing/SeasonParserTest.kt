@@ -106,7 +106,112 @@ class SeasonParserTest {
         assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":null}]"""))[0].maxEpisode)
         assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":0}]"""))[0].maxEpisode)
         assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":-3}]"""))[0].maxEpisode)
+        // A numeric STRING is not a usable maxEp (§8.4.1, §13.2.1 case 35).
         assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":"10"}]"""))[0].maxEpisode)
+    }
+
+    @Test
+    fun `a fractional maxEp is rejected rather than truncated`() {
+        assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":10.7}]"""))[0].maxEpisode)
+        assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":0.5}]"""))[0].maxEpisode)
+    }
+
+    @Test
+    fun `an integral floating-point maxEp is accepted`() {
+        assertEquals(10, parseSeasons(structure("""[{"se":1,"maxEp":10.0}]"""))[0].maxEpisode)
+    }
+
+    @Test
+    fun `a maxEp beyond the Int range is rejected rather than wrapped`() {
+        // The old `toInt()` turned 4294967297 into 1 — a fabricated
+        // one-episode season.
+        assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":2147483648}]"""))[0].maxEpisode)
+        assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":4294967297}]"""))[0].maxEpisode)
+    }
+
+    @Test
+    fun `the Int maximum is accepted for maxEp`() {
+        assertEquals(
+            2147483647,
+            parseSeasons(structure("""[{"se":1,"maxEp":2147483647}]"""))[0].maxEpisode
+        )
+    }
+
+    @Test
+    fun `a boolean maxEp is rejected`() {
+        assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":true}]"""))[0].maxEpisode)
+        assertEquals(null, parseSeasons(structure("""[{"se":1,"maxEp":false}]"""))[0].maxEpisode)
+    }
+
+    // ---- a malformed episode entry invalidates the whole list -------------
+
+    @Test
+    fun `a fractional episode entry invalidates the whole list`() {
+        val seasons = parseSeasons(structure("""[{"se":1,"episodeNumbers":[1,2.7]}]"""))
+        assertTrue(seasons[0].episodeNumbers is EpisodeNumbersField.Invalid)
+        assertEquals(emptyList<Int>(), seasons[0].episodeList)
+    }
+
+    @Test
+    fun `a numeric-string episode entry invalidates the whole list`() {
+        val seasons = parseSeasons(structure("""[{"se":1,"episodeNumbers":["1"]}]"""))
+        assertTrue(seasons[0].episodeNumbers is EpisodeNumbersField.Invalid)
+        assertEquals(emptyList<Int>(), seasons[0].episodeList)
+    }
+
+    @Test
+    fun `a malformed episode entry invalidates the whole list`() {
+        // [1, "x", 3] must NOT become [1, 3].
+        val seasons = parseSeasons(structure("""[{"se":1,"episodeNumbers":[1,"x",3]}]"""))
+        assertTrue(seasons[0].episodeNumbers is EpisodeNumbersField.Invalid)
+        assertEquals(emptyList<Int>(), seasons[0].episodeList)
+    }
+
+    @Test
+    fun `a null episode entry invalidates the whole list`() {
+        val seasons = parseSeasons(structure("""[{"se":1,"episodeNumbers":[1,null,3]}]"""))
+        assertTrue(seasons[0].episodeNumbers is EpisodeNumbersField.Invalid)
+    }
+
+    // ---- the season number -------------------------------------------------
+
+    @Test
+    fun `a fractional season number is rejected rather than truncated`() {
+        // `se: 4.7` must NOT become season 4. The season is skipped, and a
+        // valid sibling survives.
+        val seasons = parseSeasons(
+            structure("""[{"se":4.7,"maxEp":2},{"se":3,"maxEp":2}]""")
+        )
+        assertEquals(1, seasons.size)
+        assertEquals(3, seasons[0].season)
+    }
+
+    @Test
+    fun `a numeric-string season number is rejected`() {
+        // "4" is not a season number — the same numeric-type policy as maxEp.
+        val seasons = parseSeasons(
+            structure("""[{"se":"4","maxEp":2},{"se":3,"maxEp":2}]""")
+        )
+        assertEquals(1, seasons.size)
+        assertEquals(3, seasons[0].season)
+    }
+
+    @Test
+    fun `a duplicate season number keeps the documented behaviour`() {
+        // The plan is silent about duplicates; the existing behaviour is
+        // preserved — the FIRST matching season wins and the later one is
+        // ignored.
+        val seasons = parseSeasons(
+            structure("""[{"se":1,"episodeNumbers":[1]},{"se":1,"episodeNumbers":[9]}]""")
+        )
+        assertEquals(2, seasons.size)
+
+        val first = validateTarget(seasons, 1, 1)
+        assertEquals(TargetValidation.Valid(1, 1), first)
+
+        // Episode 9 is declared only by the IGNORED duplicate.
+        val ignored = validateTarget(seasons, 1, 9)
+        assertTrue(ignored is TargetValidation.Rejected)
     }
 
     // ---- the resolutions ladder -------------------------------------------
