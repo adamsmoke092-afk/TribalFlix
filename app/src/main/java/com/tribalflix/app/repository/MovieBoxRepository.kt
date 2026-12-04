@@ -17,8 +17,16 @@ class MovieBoxRepository(private val client: MovieBoxClient) {
 
     private val resolver = MovieBoxResolver(client)
 
-    suspend fun searchMovies(query: String): List<SearchSubject> =
-        withContext(Dispatchers.IO) { client.search(query) }
+    /**
+     * The search endpoint.
+     *
+     * `subjectType` narrows the search to one kind of subject; the default
+     * is `0` — every subject — which is what every existing caller gets.
+     * The parsing and the mapping are unchanged: the raw-body migration is
+     * Stage 5's, and it moves with the parser call (§4.4.3).
+     */
+    suspend fun searchMovies(query: String, subjectType: Int = 0): List<SearchSubject> =
+        withContext(Dispatchers.IO) { client.search(query, subjectType = subjectType) }
 
     suspend fun resolveMovie(subjectId: String): ResolvedMovie =
         withContext(Dispatchers.IO) { resolver.resolveMovie(subjectId) }

@@ -10,9 +10,9 @@ import java.net.URLEncoder
  * exactly the string the endpoint method produced before the extraction, so
  * the wire form is unchanged.
  *
- * Stage 1 extracts the construction that already exists. The discovery tab
- * endpoint is deliberately absent: it arrives with Stage 2, and nothing here
- * may reference a method that does not exist yet.
+ * Stage 1 extracts the construction that already exists. **Stage 2** adds the
+ * discovery tab endpoint, which arrives together with the method that uses
+ * it — no builder here may reference a method that does not exist yet.
  */
 
 /** The visitor-login path — also the recursion guard in `request()`. */
@@ -24,6 +24,7 @@ internal const val PATH_PLAY_INFO_V2 = "/wefeed-mobile-bff/subject-api/play-info
 internal const val PATH_RESOURCE = "/wefeed-mobile-bff/subject-api/resource"
 internal const val PATH_RESOURCE_POSITION_V2 = "/wefeed-mobile-bff/subject-api/resource-position/v2"
 internal const val PATH_EXT_CAPTIONS = "/wefeed-mobile-bff/subject-api/get-ext-captions"
+internal const val PATH_TAB_OPERATING = "/wefeed-mobile-bff/tab-operating"
 
 internal fun searchPath(): String = PATH_SEARCH_V2
 
@@ -69,3 +70,21 @@ internal fun recoveryPath(subjectId: String, resourceId: String, failedUrl: Stri
 
 internal fun captionsPath(subjectId: String, resourceId: String): String =
     "$PATH_EXT_CAPTIONS?subjectId=$subjectId&resourceId=$resourceId"
+
+/**
+ * The discovery-feed URL — the reference's exact form.
+ *
+ * `client.py` builds
+ * `/wefeed-mobile-bff/tab-operating?page={page}&tabId={tabId}&version=`.
+ *
+ * Two details are part of the request and must not drift:
+ *
+ *  - the **trailing empty `version=`** — the parameter is present with an
+ *    empty value. It is not a value to be filled in and not a parameter to
+ *    be dropped;
+ *  - the **parameter order** — `page`, then `tabId`, then `version`.
+ *
+ * Pure: a string, no network, no state, no authentication.
+ */
+internal fun tabFeedPath(tabId: Int, page: Int): String =
+    "$PATH_TAB_OPERATING?page=$page&tabId=$tabId&version="

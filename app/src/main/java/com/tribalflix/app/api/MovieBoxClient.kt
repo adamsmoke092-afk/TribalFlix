@@ -45,6 +45,38 @@ data class VisitorLoginResult(
 )
 
 /**
+ * The default search subject type — `0`, every subject.
+ *
+ * The pre-Stage-2 behaviour: the client hardcoded `0` in the search
+ * payload. Stage 2 makes the value a parameter; this constant is the one
+ * source of truth for the default, so the default can be asserted without
+ * a socket.
+ */
+const val DEFAULT_SUBJECT_TYPE = 0
+
+/**
+ * The search request body — pure, so the request shape can be asserted
+ * without a socket.
+ *
+ * The key ORDER is the pre-Stage-2 order, because the body is signed byte
+ * for byte: `x-tr-signature` is computed over this exact string, so the
+ * order is part of the request, not a cosmetic detail.
+ */
+internal fun searchPayload(
+    query: String,
+    page: Int,
+    perPage: Int,
+    subjectType: Int
+): JSONObject {
+    val payload = JSONObject()
+    payload.put("keyword", query)
+    payload.put("page", page)
+    payload.put("perPage", perPage)
+    payload.put("subjectType", subjectType)
+    return payload
+}
+
+/**
  * The transport client.
  *
  * **Stage 1.** It implements [MovieBoxSourceApi] — the seam the resolver
@@ -52,13 +84,17 @@ data class VisitorLoginResult(
  * orchestrate: the aggregation that used to live here now lives in the
  * resolver (§4.1), and the URL construction lives in [EndpointUrls].
  *
+ * **Stage 2.** It also implements [MovieBoxDiscoveryApi] — the discovery
+ * endpoint, retrieved and handed back raw. The client owns the endpoint
+ * transport, not the feed interpretation.
+ *
  * Signing, session handling and host failover are untouched.
  */
 class MovieBoxClient(
     private val hostPool: List<String> = DEFAULT_HOST_POOL,
     private val deviceProfile: DeviceProfile = generateDeviceProfile(),
     private val spoofedIp: String = randomSpoofedIp()
-) : MovieBoxSourceApi {
+) : MovieBoxSourceApi, MovieBoxDiscoveryApi {
 
     /** The device profile's User-Agent — the one every signed request and every source carries. */
     override val userAgent: String get() = deviceProfile.userAgent
@@ -120,13 +156,36 @@ class MovieBoxClient(
         return visitorLogin().token
     }
 
-    suspend fun search(query: String, page: Int = 1, perPage: Int = 15): List<SearchSubject> =
+    /**
+     * The discovery feed for one tab — the raw response body.
+     *
+     * The existing transport does the work: the same signing, the same
+     * headers, the same host failover, the same session handling. The body
+     * is returned as it arrived; **nothing is parsed here** — the feed's
+     * interpretation belongs to the parsing layer (§4.1).
+     */
+    override suspend fun getTabFeed(tabId: Int, page: Int): JSONObject =
         withContext(Dispatchers.IO) {
-            val payload = JSONObject()
-            payload.put("keyword", query)
-            payload.put("page", page)
-            payload.put("perPage", perPage)
-            payload.put("subjectType", 0)
+            request("GET", tabFeedPath(tabId, page), null)
+        }
+
+    /**
+     * The search endpoint.
+     *
+     * `subjectType` narrows the search to one kind of subject; the default
+     * is [DEFAULT_SUBJECT_TYPE] — every subject — which is exactly what the
+     * client sent before Stage 2. The pagination defaults and the return
+     * type are unchanged: the raw-body migration is Stage 5's, and it moves
+     * with the repository's parser call (§4.4.3).
+     */
+    suspend fun search(
+        query: String,
+        page: Int = 1,
+        perPage: Int = 15,
+        subjectType: Int = DEFAULT_SUBJECT_TYPE
+    ): List<SearchSubject> =
+        withContext(Dispatchers.IO) {
+            val payload = searchPayload(query, page, perPage, subjectType)
             val response = request("POST", searchPath(), payload.toString())
             parseSearchSubjects(response)
         }
