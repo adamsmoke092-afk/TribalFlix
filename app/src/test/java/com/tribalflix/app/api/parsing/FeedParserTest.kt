@@ -1,9 +1,9 @@
 package com.tribalflix.app.api.parsing
 
 import com.tribalflix.app.JsonFixture
-import com.tribalflix.app.api.model.BannerSection
-import com.tribalflix.app.api.model.RankingSection
-import com.tribalflix.app.api.model.ShelfSection
+import com.tribalflix.app.api.model.FeedSection.BannerSection
+import com.tribalflix.app.api.model.FeedSection.RankingSection
+import com.tribalflix.app.api.model.FeedSection.ShelfSection
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

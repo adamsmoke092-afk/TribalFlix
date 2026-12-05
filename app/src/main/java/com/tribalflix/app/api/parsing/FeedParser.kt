@@ -1,10 +1,10 @@
 package com.tribalflix.app.api.parsing
 
-import com.tribalflix.app.api.model.BannerSection
 import com.tribalflix.app.api.model.FeedSection
+import com.tribalflix.app.api.model.FeedSection.BannerSection
+import com.tribalflix.app.api.model.FeedSection.RankingSection
+import com.tribalflix.app.api.model.FeedSection.ShelfSection
 import com.tribalflix.app.api.model.RankingEntry
-import com.tribalflix.app.api.model.RankingSection
-import com.tribalflix.app.api.model.ShelfSection
 import com.tribalflix.app.api.model.SubjectSummary
 import com.tribalflix.app.api.model.TabFeed
 import org.json.JSONObject
@@ -214,11 +214,27 @@ internal object FeedParser {
         return null
     }
 
-    /** A string value, or null. Numbers are rendered as text. */
-    private fun text(value: Any?): String? = when {
-        value == null || value === JSONObject.NULL -> null
-        is String -> value
-        else -> value.toString()
+    /**
+     * A string value, or null. Numbers are rendered as text.
+     *
+     * The JSON null sentinel is rejected **by identity** before anything
+     * else: it is not a Kotlin `null`, and its `toString()` is the literal
+     * string `"null"` — converting it first would manufacture a value out
+     * of a null.
+     *
+     * The type test is `is String -> value` in a **subject-based** `when`,
+     * which is what makes the branch's `value` a `String`. A
+     * condition-based `when` does not smart-cast, so `value is String ->
+     * value` there would leave the branch typed `Any?` and the function
+     * would not compile.
+     */
+    private fun text(value: Any?): String? {
+        if (value === JSONObject.NULL) return null
+        return when (value) {
+            null -> null
+            is String -> value
+            else -> value.toString()
+        }
     }
 
     /** An integer value, or null. A string is not coerced. */
