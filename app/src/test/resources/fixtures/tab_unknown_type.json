@@ -1,0 +1,31 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 4 parser tests. NOT a captured API response. Holds an UNKNOWN section type (which must be ignored, even though it carries a subjects array) next to a supported one (which must still parse). No credential, no signed URL, no live personal data.",
+  "items": [
+    {
+      "type": "PROMOTION_BLOCK",
+      "title": "Unknown Section",
+      "subjects": [
+        {
+          "subjectId": "syn-unknown-1",
+          "title": "Subject Under An Unknown Section",
+          "releaseDate": "2024-04-04",
+          "imdbRatingValue": 3.3,
+          "subjectType": 1
+        }
+      ]
+    },
+    {
+      "type": "SUBJECTS_MOVIE",
+      "title": "Known Shelf Beside An Unknown Section",
+      "subjects": [
+        {
+          "subjectId": "syn-unknown-2",
+          "title": "Known Subject",
+          "releaseDate": "2021-01-01",
+          "imdbRatingValue": 7.1,
+          "subjectType": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 4 parser tests. NOT a captured API response. TV tab: two ranking tabs and a series shelf. No credential, no signed URL, no live personal data.",
+  "items": [
+    {
+      "type": "RANKING_LIST_MULTI_TAB",
+      "rankingListData": {
+        "items": [
+          {
+            "title": "TV Rising",
+            "subjects": [
+              {
+                "subjectId": "syn-tv-1",
+                "title": "TV Rising One",
+                "releaseDate": "2024-01-10",
+                "imdbRatingValue": 8.8,
+                "subjectType": 2,
+                "seNum": 2
+              },
+              {
+                "subjectId": "syn-tv-2",
+                "title": "TV Rising Two",
+                "releaseDate": "2023-12-12",
+                "imdbRatingValue": 8.1,
+                "subjectType": 2,
+                "seNum": 1
+              },
+              {
+                "subjectId": "syn-tv-3",
+                "title": "TV Rising Three",
+                "releaseDate": "2022-11-11",
+                "imdbRatingValue": 7.2,
+                "subjectType": 2
+              }
+            ]
+          },
+          {
+            "title": "TV Favourites",
+            "subjects": [
+              {
+                "subjectId": "syn-tv-4",
+                "title": "TV Favourite One",
+                "releaseDate": "2015-06-06",
+                "imdbRatingValue": 9.0,
+                "subjectType": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "SUBJECTS_MOVIE",
+      "title": "TV Series Shelf",
+      "subjects": [
+        {
+          "subjectId": "syn-tv-5",
+          "title": "TV Series One",
+          "releaseDate": "2019-08-08",
+          "imdbRatingValue": 8.5,
+          "subjectType": 2,
+          "seNum": 4
+        },
+        {
+          "subjectId": "syn-tv-6",
+          "title": "TV Series Two",
+          "releaseDate": "2017-04-04",
+          "imdbRatingValue": 7.4,
+          "subjectType": 2,
+          "seNum": 1
+        }
+      ]
+    }
+  ]
+}

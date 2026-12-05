@@ -1,0 +1,53 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 4 parser tests. NOT a captured API response. Movies tab: a banner and two shelves, one of which has no title and falls back to its type. No credential, no signed URL, no live personal data.",
+  "items": [
+    {
+      "type": "BANNER",
+      "banner": {
+        "banners": [
+          {
+            "subject": {
+              "subjectId": "syn-movies-1",
+              "title": "Movies Banner",
+              "cover": { "url": "https://cdn.example.com/poster/movies-1.jpg" },
+              "releaseDate": "2023-09-09",
+              "imdbRatingValue": 7.9,
+              "subjectType": 1
+            }
+          },
+          {
+            "subject": {
+              "id": "syn-movies-ignored",
+              "title": "Banner Without subjectId"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "SUBJECTS_MOVIE",
+      "title": "Movies Shelf",
+      "subjects": [
+        {
+          "subjectId": "syn-movies-2",
+          "title": "Movies Shelf One",
+          "releaseDate": "2021-05-05",
+          "imdbRatingValue": 6.1,
+          "subjectType": 1
+        }
+      ]
+    },
+    {
+      "type": "SUBJECTS_MOVIE",
+      "subjects": [
+        {
+          "subjectId": "syn-movies-3",
+          "title": "Movies Shelf Without A Title",
+          "releaseDate": "2018-02-02",
+          "imdbRatingValue": 4.4,
+          "subjectType": 1
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,8 @@ package com.tribalflix.app.repository
 
 import com.tribalflix.app.api.MovieBoxClient
 import com.tribalflix.app.api.model.SearchSubject
+import com.tribalflix.app.api.model.TabFeed
+import com.tribalflix.app.api.parsing.FeedParser
 import com.tribalflix.app.player.MovieBoxResolver
 import com.tribalflix.app.player.ResolvedMovie
 import kotlinx.coroutines.Dispatchers
@@ -33,4 +35,17 @@ class MovieBoxRepository(private val client: MovieBoxClient) {
 
     suspend fun resolveEpisode(subjectId: String, season: Int, episode: Int): ResolvedMovie =
         withContext(Dispatchers.IO) { resolver.resolveEpisode(subjectId, season, episode) }
+
+    /**
+     * The discovery feed for one tab.
+     *
+     * The client returns the raw body and the **parsing happens here** —
+     * the transport retrieves, the parsing layer interprets (§4.1). The
+     * method is currently **inert**: no screen consumes the feed, and the
+     * browse screen is explicitly out of scope for Phase 2 (§10.1).
+     */
+    suspend fun getTabFeed(tabId: Int, page: Int): TabFeed =
+        withContext(Dispatchers.IO) {
+            FeedParser.parse(client.getTabFeed(tabId, page), tabId, page)
+        }
 }

@@ -1,0 +1,44 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 4 parser tests. NOT a captured API response. Anime tab: a banner and a shelf. No credential, no signed URL, no live personal data.",
+  "items": [
+    {
+      "type": "BANNER",
+      "banner": {
+        "banners": [
+          {
+            "subject": {
+              "subjectId": "syn-anime-1",
+              "title": "Anime Banner",
+              "cover": { "url": "https://cdn.example.com/poster/anime-1.jpg" },
+              "releaseDate": "2024-10-10",
+              "imdbRatingValue": 9.2,
+              "subjectType": 2,
+              "seNum": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "SUBJECTS_MOVIE",
+      "title": "Anime Shelf",
+      "subjects": [
+        {
+          "subjectId": "syn-anime-2",
+          "title": "Anime One",
+          "releaseDate": "2023-07-07",
+          "imdbRatingValue": 8.8,
+          "subjectType": 2,
+          "seNum": 1
+        },
+        {
+          "subjectId": "syn-anime-3",
+          "title": "Anime Two",
+          "releaseDate": "2022-09-09",
+          "imdbRatingValue": 8.0,
+          "subjectType": 2
+        }
+      ]
+    }
+  ]
+}
