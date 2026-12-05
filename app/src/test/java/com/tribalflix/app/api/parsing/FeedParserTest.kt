@@ -139,8 +139,8 @@ class FeedParserTest {
 
         assertNotNull(subject.raw)
         // The raw object is the API's own subject, untouched.
-        assertEquals("syn-tv-1", subject.raw!!.optString("subjectId"))
-        assertEquals("TV Rising One", subject.raw!!.optString("title"))
+        assertEquals("syn-tv-5", subject.raw!!.optString("subjectId"))
+        assertEquals("TV Series One", subject.raw!!.optString("title"))
     }
 
     // ---- 11 — unknown section types ----------------------------------------
