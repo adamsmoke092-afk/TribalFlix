@@ -193,21 +193,22 @@ class MovieBoxClient(
             request("POST", searchPath(), payload.toString())
         }
 
+    /**
+     * The subject details — the raw body, and nothing else.
+     *
+     * **Stage 6.** The conditional season-info attachment is **gone**: the
+     * transport no longer decides whether a subject is a series and never
+     * makes a second request (§4.2 — attaching conditionally is
+     * orchestration, and it belongs one layer up). The **resolver** now
+     * owns that request, makes it once per series resolution, and records
+     * its failure (§11.1).
+     *
+     * The request itself is unchanged: the same path, the same signing, the
+     * same session handling, the same host failover.
+     */
     override suspend fun getDetails(subjectId: String): JSONObject =
         withContext(Dispatchers.IO) {
-            val path = detailsPath(subjectId)
-            val details = request("GET", path, null)
-            // client.py attaches season-info for TV series (subjectType == 2).
-            val subject = details.optJSONObject("subject") ?: details
-            val stype = subject.optInt("subjectType", subject.optInt("stype", 1))
-            if (stype == 2) {
-                try {
-                    details.put("seasons", getSeasonInfo(subjectId))
-                } catch (e: Exception) {
-                    // seasons are optional; details still usable without them
-                }
-            }
-            details
+            request("GET", detailsPath(subjectId), null)
         }
 
     override suspend fun getSeasonInfo(subjectId: String): JSONObject =
