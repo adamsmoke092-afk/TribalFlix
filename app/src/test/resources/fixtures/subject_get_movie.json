@@ -1,4 +1,5 @@
 {
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 1 baseline test and extended in Stage 5. NOT a captured API response, despite the fixture inventory's capture wording. The `description` field was added in Stage 5 for the new details contract (the parser reads `description`/`intro`, not `synopsis`); the original `synopsis` value is preserved verbatim. No credential, no signed URL, no live personal data.",
   "subject": {
     "subjectId": "sub-1",
     "subjectType": 1,
@@ -8,6 +9,9 @@
     },
     "releaseDate": "2020-01-01",
     "imdbRatingValue": 7.5,
-    "synopsis": "A synthetic subject used by the Stage 1 baseline test."
+    "description": "A synthetic subject used by the Stage 1 baseline test.",
+    "synopsis": "A synthetic subject used by the Stage 1 baseline test.",
+    "duration": 7200,
+    "genre": ["Drama", "Thriller"]
   }
 }

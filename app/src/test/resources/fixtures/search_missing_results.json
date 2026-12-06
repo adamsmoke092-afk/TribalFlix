@@ -1,0 +1,6 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 5 SubjectParser tests. NOT a captured API response. An envelope with NEITHER usable collection: the results array is empty and there is no top-level `list`, so the parser returns an empty list instead of throwing (client.py:376). No credential, no signed URL, no live personal data.",
+  "results": [],
+  "total": 0,
+  "page": 1
+}

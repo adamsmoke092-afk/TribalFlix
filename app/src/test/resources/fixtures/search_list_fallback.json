@@ -1,0 +1,18 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 5 SubjectParser tests. NOT a captured API response. The `list` fallback envelope (client.py:374-375), used when the results shape is not usable. The first subject uses the flat `posterUrl`, the second uses `name` and `cover.url`. No credential, no signed URL, no live personal data.",
+  "list": [
+    {
+      "subjectId": "syn-list-1",
+      "title": "List Result One",
+      "posterUrl": "https://cdn.example.com/poster/list-1.jpg",
+      "subjectType": 1,
+      "releaseDate": "2018-02-03",
+      "imdbRatingValue": 7.7
+    },
+    {
+      "subjectId": "syn-list-2",
+      "name": "List Result Two",
+      "cover": { "url": "https://cdn.example.com/poster/list-2.jpg" }
+    }
+  ]
+}

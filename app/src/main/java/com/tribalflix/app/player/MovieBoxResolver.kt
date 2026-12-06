@@ -3,6 +3,8 @@ package com.tribalflix.app.player
 import com.tribalflix.app.api.MovieBoxSourceApi
 import com.tribalflix.app.api.model.PlayableSource
 import com.tribalflix.app.api.model.ResolvedSources
+import com.tribalflix.app.api.model.SubjectDetails
+import com.tribalflix.app.api.parsing.SubjectParser
 import com.tribalflix.app.api.parsing.extractCloudFrontManifest
 import com.tribalflix.app.api.parsing.extractEdgeCacheManifest
 import com.tribalflix.app.crypto.STREAM_REFERER
@@ -19,6 +21,15 @@ import kotlinx.coroutines.withContext
  *
  * The aggregation itself was moved **verbatim**: the same order, the same
  * logic, the same behaviour. Nothing here decides a new policy.
+ *
+ * **Stage 5.** The resolver no longer reads the details body field by
+ * field: `SubjectParser.parseDetails` owns that, and the flat fields take
+ * their values from the typed model (§4.1 — the resolver never extracts a
+ * field itself). The typed model is also carried on `ResolvedMovie.details`.
+ *
+ * **The request order is unchanged.** The sources are still aggregated
+ * **before** the details are fetched; moving the details call ahead of the
+ * aggregation is Stage 6's deliberate change (§4.2), not this stage's.
  */
 
 data class ResolvedMovie(
@@ -34,7 +45,16 @@ data class ResolvedMovie(
     /** Season this resolution covers, 0 for a movie. */
     val season: Int = 0,
     /** Episode this resolution covers, 0 for a movie. */
-    val episode: Int = 0
+    val episode: Int = 0,
+    /**
+     * The typed subject details — duration, genres and the raw subject.
+     *
+     * **Added, defaulted** (§4.3): the flat fields above keep their names
+     * and now take their values from this model, but the details themselves
+     * were being thrown away. The member is defaulted and declared last,
+     * so every existing constructor call stays source-compatible.
+     */
+    val details: SubjectDetails? = null
 )
 
 /** Preferred resolution order for direct MP4 selection. */
@@ -46,16 +66,16 @@ class MovieBoxResolver(private val api: MovieBoxSourceApi) {
     suspend fun resolveMovie(subjectId: String): ResolvedMovie =
         withContext(Dispatchers.IO) {
             val sources = getAllPlayableSources(subjectId)
-            val details = api.getDetails(subjectId)
-            val subject = details.optJSONObject("subject") ?: details
+            val detailsBody = api.getDetails(subjectId)
+            val details = SubjectParser.parseDetails(detailsBody)
 
             ResolvedMovie(
                 subjectId = subjectId,
-                title = subject.optString("title", null),
-                poster = subject.optString("poster", subject.optString("posterUrl", null)),
-                year = subject.optInt("year", -1).takeIf { it > 0 },
-                rating = subject.optDouble("rating", -1.0).takeIf { it >= 0 },
-                synopsis = subject.optString("synopsis", subject.optString("description", null)),
+                title = details.title,
+                poster = details.posterUrl,
+                year = details.year,
+                rating = details.rating,
+                synopsis = details.synopsis,
                 dashSources = sources.dashStreams,
                 directSources = sources.directStreams,
                 subtitles = sources.subtitles,
@@ -63,7 +83,8 @@ class MovieBoxResolver(private val api: MovieBoxSourceApi) {
                 // a stream live on its own PlayableSource, which is what the
                 // download identity is built from.
                 season = 0,
-                episode = 0
+                episode = 0,
+                details = details
             )
         }
 
@@ -71,21 +92,22 @@ class MovieBoxResolver(private val api: MovieBoxSourceApi) {
     suspend fun resolveEpisode(subjectId: String, season: Int, episode: Int): ResolvedMovie =
         withContext(Dispatchers.IO) {
             val sources = getAllPlayableSources(subjectId, season, episode)
-            val details = api.getDetails(subjectId)
-            val subject = details.optJSONObject("subject") ?: details
+            val detailsBody = api.getDetails(subjectId)
+            val details = SubjectParser.parseDetails(detailsBody)
 
             ResolvedMovie(
                 subjectId = subjectId,
-                title = subject.optString("title", null),
-                poster = subject.optString("poster", subject.optString("posterUrl", null)),
-                year = subject.optInt("year", -1).takeIf { it > 0 },
-                rating = subject.optDouble("rating", -1.0).takeIf { it >= 0 },
-                synopsis = subject.optString("synopsis", subject.optString("description", null)),
+                title = details.title,
+                poster = details.posterUrl,
+                year = details.year,
+                rating = details.rating,
+                synopsis = details.synopsis,
                 dashSources = sources.dashStreams,
                 directSources = sources.directStreams,
                 subtitles = sources.subtitles,
                 season = season,
-                episode = episode
+                episode = episode,
+                details = details
             )
         }
 

@@ -5,6 +5,7 @@ import com.tribalflix.app.api.model.CaptionTrack
 import com.tribalflix.app.player.MovieBoxResolver
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -19,6 +20,12 @@ import org.junit.Test
  * the moved code. If the move changed anything — the request order, the
  * filter, the recovery substitution, the caption preference, the labels, the
  * season/episode carried on a source — this test fails.
+ *
+ * **Stage 5 changed only the metadata expectations.** The poster, the year
+ * and the rating now come from the typed details model, so those three
+ * expectations changed value, and the typed details gained their own
+ * assertions. The source aggregation, the request order and every other
+ * expectation are untouched — and that is the point of this test.
  */
 class ResolverBaselineGoldenTest {
 
@@ -44,11 +51,14 @@ class ResolverBaselineGoldenTest {
         assertEquals("sub-1", movie.subjectId)
         assertEquals("Baseline Movie", movie.title)
         assertEquals("A synthetic subject used by the Stage 1 baseline test.", movie.synopsis)
-        // The pre-move resolver reads "poster"/"posterUrl" — NOT "cover.url".
-        // Stage 5 fixes that; this baseline pins the behaviour as it is today.
-        assertNull(movie.poster)
-        assertNull(movie.year)
-        assertNull(movie.rating)
+        // Stage 5: the poster, the year and the rating come from the TYPED
+        // details model — "cover.url", "releaseDate" and "imdbRatingValue".
+        // The pre-move resolver read "poster"/"posterUrl" and read no year
+        // or rating at all, so these three expectations changed; the source
+        // aggregation below did not.
+        assertEquals("https://cdn.example.com/poster.jpg", movie.poster)
+        assertEquals(2020, movie.year)
+        assertEquals(7.5, movie.rating!!, 0.0001)
         assertEquals(0, movie.season)
         assertEquals(0, movie.episode)
         // Subtitles are per source, not a flat list.
@@ -105,6 +115,34 @@ class ResolverBaselineGoldenTest {
         assertEquals(99L, third.sizeBytes!!)
         // No codec on the entry at all — the pre-move default.
         assertEquals("h264", third.codec)
+    }
+
+    @Test
+    fun `the resolved movie carries the typed details`() = runBlocking {
+        val movie = resolver().resolveMovie("sub-1")
+
+        val details = movie.details
+        assertNotNull(details)
+        assertEquals("sub-1", details!!.subjectId)
+        assertEquals("Baseline Movie", details.title)
+        assertEquals("https://cdn.example.com/poster.jpg", details.posterUrl)
+        assertEquals(2020, details.year)
+        assertEquals(7.5, details.rating!!, 0.0001)
+        assertEquals("A synthetic subject used by the Stage 1 baseline test.", details.synopsis)
+        assertEquals(7200L, details.durationSeconds!!)
+        assertEquals(120, details.durationMinutes!!)
+        assertEquals(listOf("Drama", "Thriller"), details.genres)
+        assertEquals(1, details.subjectType)
+        // The raw subject is the API's own object, not the envelope.
+        assertEquals("sub-1", details.raw.optString("subjectId"))
+
+        // The flat fields ARE the typed model's values — the resolver does
+        // not read the body a second time.
+        assertEquals(details.title, movie.title)
+        assertEquals(details.posterUrl, movie.poster)
+        assertEquals(details.year, movie.year)
+        assertEquals(details.rating, movie.rating)
+        assertEquals(details.synopsis, movie.synopsis)
     }
 
     @Test

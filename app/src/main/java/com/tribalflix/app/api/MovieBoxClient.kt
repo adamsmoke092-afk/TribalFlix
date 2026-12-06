@@ -2,7 +2,6 @@ package com.tribalflix.app.api
 
 import com.tribalflix.app.crypto.*
 import com.tribalflix.app.api.model.CaptionTrack
-import com.tribalflix.app.api.model.SearchSubject
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -170,24 +169,28 @@ class MovieBoxClient(
         }
 
     /**
-     * The search endpoint.
+     * The search endpoint — the raw response body.
      *
      * `subjectType` narrows the search to one kind of subject; the default
      * is [DEFAULT_SUBJECT_TYPE] — every subject — which is exactly what the
-     * client sent before Stage 2. The pagination defaults and the return
-     * type are unchanged: the raw-body migration is Stage 5's, and it moves
-     * with the repository's parser call (§4.4.3).
+     * client sent before Stage 2. The pagination defaults are unchanged.
+     *
+     * **Stage 5.** The body is returned as it arrived. The client no longer
+     * knows what a search subject is: the transport retrieves, the parsing
+     * layer interprets (§4.1). `SubjectParser` parses the body and the
+     * repository maps it into the application-facing model — the one caller
+     * of this method, `MovieBoxRepository.searchMovies`, migrated in the
+     * same commit (§4.4.3).
      */
     suspend fun search(
         query: String,
         page: Int = 1,
         perPage: Int = 15,
         subjectType: Int = DEFAULT_SUBJECT_TYPE
-    ): List<SearchSubject> =
+    ): JSONObject =
         withContext(Dispatchers.IO) {
             val payload = searchPayload(query, page, perPage, subjectType)
-            val response = request("POST", searchPath(), payload.toString())
-            parseSearchSubjects(response)
+            request("POST", searchPath(), payload.toString())
         }
 
     override suspend fun getDetails(subjectId: String): JSONObject =
@@ -470,27 +473,6 @@ class MovieBoxClient(
         headers["x-forwarded-for"] = spoofedIp
         if (token != null) headers["Authorization"] = "Bearer $token"
         return headers
-    }
-
-    private fun parseSearchSubjects(response: JSONObject): List<SearchSubject> {
-        val results = response.optJSONArray("results")
-        if (results == null) return emptyList()
-        val first = results.optJSONObject(0)
-        val subjects = first?.optJSONArray("subjects") ?: return emptyList()
-        val out = mutableListOf<SearchSubject>()
-        for (i in 0 until subjects.length()) {
-            val s = subjects.getJSONObject(i)
-            out.add(SearchSubject(
-                subjectId = s.optString("subjectId", s.optString("id", "")),
-                title = s.optString("title", null),
-                poster = s.optString("poster", s.optString("posterUrl", null)),
-                subjectType = s.optInt("subjectType", 1),
-                year = s.optInt("year", -1).takeIf { it > 0 },
-                rating = s.optDouble("rating", -1.0).takeIf { it >= 0 },
-                synopsis = s.optString("synopsis", s.optString("description", null))
-            ))
-        }
-        return out
     }
 }
 

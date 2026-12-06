@@ -43,12 +43,10 @@ import org.json.JSONObject
  *     any item carrying a `subjects` array; §10.1 says an unknown type is
  *     ignored, and that is what this does.
  *
- * **The subject projection below is PRIVATE to this file and is temporary.**
- * §10.1 says feed subjects are parsed through `SubjectParser`, but §14
- * assigns `SubjectParser` to **Stage 5**, and it does not exist yet. Rather
- * than implement a fifth stage's parser early, the feed carries its own
- * projection with the same wide fallbacks `SubjectParser` will use; when
- * Stage 5 lands, the two are reconciled and this helper goes away.
+ * **The subjects are parsed through `SubjectParser`** — the same operation
+ * the search results use (§10.1). Stage 4 carried a private duplicate of
+ * that projection; Stage 5 removed it, so a feed subject and a search
+ * result cannot drift apart.
  */
 internal object FeedParser {
 
@@ -101,7 +99,7 @@ internal object FeedParser {
             val holder = banners.optJSONObject(i) ?: continue
             val subject = holder.optJSONObject("subject") ?: continue
             if (!hasSubjectId(subject)) continue
-            subjects += toSummary(subject)
+            subjects += SubjectParser.parseSummary(subject)
         }
         if (subjects.isEmpty()) return null
         return BannerSection(subjects)
@@ -113,11 +111,19 @@ internal object FeedParser {
      * The reference's rule is `if sub and sub.get("subjectId")`
      * (`discover.py:118`) — a **truthy** `subjectId`, not merely a present
      * one. A null or empty id is therefore not eligible.
+     *
+     * The truthiness is Python's, through the shared [isFalsyJsonValue]
+     * helper: a missing key, a JSON `null`, the boolean `false`, the empty
+     * string and the number zero are all **falsy**, so all of them make the
+     * banner ineligible. Checking only that the value is non-null and
+     * non-blank would have let `false` and `0` through.
+     *
+     * **Only `subjectId` counts.** The generic `id` fallback exists in the
+     * subject projection, but the reference reads `subjectId` alone here,
+     * so a banner that carries only an `id` is not eligible.
      */
-    private fun hasSubjectId(subject: JSONObject): Boolean {
-        val value = subject.opt("subjectId")
-        return value != null && value !== JSONObject.NULL && value.toString().isNotBlank()
-    }
+    private fun hasSubjectId(subject: JSONObject): Boolean =
+        !isFalsyJsonValue(subject.opt("subjectId"))
 
     /**
      * The ranking sections of one item — one per ranking tab.
@@ -138,7 +144,7 @@ internal object FeedParser {
                 val subject = subjects.optJSONObject(j) ?: continue
                 // The rank is DERIVED by enumeration — the API does not send
                 // one (§5.4).
-                entries += RankingEntry(rank = entries.size + 1, subject = toSummary(subject))
+                entries += RankingEntry(rank = entries.size + 1, subject = SubjectParser.parseSummary(subject))
             }
             if (entries.isEmpty()) continue
             out += RankingSection(title = tab.optString("title", "Top"), rankings = entries)
@@ -157,97 +163,11 @@ internal object FeedParser {
         val items = mutableListOf<SubjectSummary>()
         for (i in 0 until subjects.length()) {
             val subject = subjects.optJSONObject(i) ?: continue
-            items += toSummary(subject)
+            items += SubjectParser.parseSummary(subject)
         }
         if (items.isEmpty()) return null
         val type = item.optString("type", "")
         val title = item.optString("title", "").ifEmpty { type }
         return ShelfSection(title = title, subjects = items)
-    }
-
-    /**
-     * The feed's own subject projection — **temporary** until Stage 5
-     * introduces `SubjectParser` (see the file's KDoc).
-     *
-     * The wide fallbacks are the reference's search fallbacks
-     * (`search.py:37–46`), which §5.4.2 prescribes for the feed as well:
-     * `subjectId`/`id`, `title`/`name`, `releaseDate`/`year`,
-     * `imdbRatingValue`/`rating`, `subjectType`/`stype`, `seNum`/`season`,
-     * and the poster from `cover.url` (`playlist.py:47`).
-     */
-    private fun toSummary(subject: JSONObject): SubjectSummary {
-        val id = text(subject.opt("subjectId"))
-            ?: text(subject.opt("id"))
-            ?: ""
-        return SubjectSummary(
-            subjectId = id,
-            title = text(subject.opt("title")) ?: text(subject.opt("name")),
-            posterUrl = text(subject.optJSONObject("cover")?.opt("url")),
-            subjectType = intOrNull(subject.opt("subjectType"))
-                ?: intOrNull(subject.opt("stype"))
-                ?: 1,
-            year = yearOf(subject),
-            rating = doubleOrNull(subject.opt("imdbRatingValue"))
-                ?: doubleOrNull(subject.opt("rating")),
-            seriesSeasonCount = intOrNull(subject.opt("seNum"))
-                ?: intOrNull(subject.opt("season")),
-            // The whole subject, so every field the API sent survives.
-            raw = subject
-        )
-    }
-
-    /**
-     * `year` — the first four characters of `releaseDate`, else `year`
-     * (`search.py:41`: `str(s.get("releaseDate") or s.get("year") or "")[:4]`).
-     */
-    private fun yearOf(subject: JSONObject): Int? {
-        val release = subject.opt("releaseDate")
-        if (release != null && release !== JSONObject.NULL) {
-            val parsed = release.toString().take(4).toIntOrNull()
-            if (parsed != null) return parsed
-        }
-        val alt = subject.opt("year")
-        if (alt != null && alt !== JSONObject.NULL) {
-            val parsed = alt.toString().take(4).toIntOrNull()
-            if (parsed != null) return parsed
-        }
-        return null
-    }
-
-    /**
-     * A string value, or null. Numbers are rendered as text.
-     *
-     * The JSON null sentinel is rejected **by identity** before anything
-     * else: it is not a Kotlin `null`, and its `toString()` is the literal
-     * string `"null"` — converting it first would manufacture a value out
-     * of a null.
-     *
-     * The type test is `is String -> value` in a **subject-based** `when`,
-     * which is what makes the branch's `value` a `String`. A
-     * condition-based `when` does not smart-cast, so `value is String ->
-     * value` there would leave the branch typed `Any?` and the function
-     * would not compile.
-     */
-    private fun text(value: Any?): String? {
-        if (value === JSONObject.NULL) return null
-        return when (value) {
-            null -> null
-            is String -> value
-            else -> value.toString()
-        }
-    }
-
-    /** An integer value, or null. A string is not coerced. */
-    private fun intOrNull(value: Any?): Int? = when (value) {
-        null -> null
-        is Number -> value.toInt()
-        else -> null
-    }
-
-    /** A floating-point value, or null. A string is not coerced. */
-    private fun doubleOrNull(value: Any?): Double? = when (value) {
-        null -> null
-        is Number -> value.toDouble()
-        else -> null
     }
 }

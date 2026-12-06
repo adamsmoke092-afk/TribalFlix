@@ -60,6 +60,40 @@ class FeedParserTest {
         assertEquals("Example Studio", raw!!.optJSONObject("studio")?.optString("name"))
     }
 
+    @Test
+    fun `a banner is not eligible when its subject id is falsy`() {
+        val body = JSONObject(
+            """
+            {
+              "items": [
+                {
+                  "type": "BANNER",
+                  "banner": {
+                    "banners": [
+                      { "subject": { "subjectId": null, "title": "Null Id" } },
+                      { "subject": { "subjectId": false, "title": "False Id" } },
+                      { "subject": { "subjectId": 0, "title": "Zero Id" } },
+                      { "subject": { "subjectId": "", "title": "Empty Id" } },
+                      { "subject": { "id": "syn-only-an-id", "title": "Id Only" } },
+                      { "subject": { "subjectId": "syn-eligible", "title": "Eligible" } }
+                    ]
+                  }
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+
+        val banners = FeedParser.parse(body, tabId = 1, page = 1)
+            .sections.filterIsInstance<BannerSection>()
+
+        // The reference's rule is a TRUTHY "subjectId" (discover.py:118), so
+        // a null, a false, a zero and an empty string are all ineligible —
+        // and the generic "id" fallback never makes a banner eligible.
+        assertEquals(1, banners.size)
+        assertEquals("syn-eligible", banners.single().banners.single().subjectId)
+    }
+
     // ---- 4, 5, 6 — rankings -------------------------------------------------
 
     @Test

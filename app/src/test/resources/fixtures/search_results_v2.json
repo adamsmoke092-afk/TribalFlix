@@ -1,0 +1,31 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 5 SubjectParser tests. NOT a captured API response. The shape follows the normal search envelope: results[0].subjects (client.py:369-373). The three subjects cover the primary fields, the fallback field names and the missing optionals. No credential, no signed URL, no live personal data.",
+  "results": [
+    {
+      "subjects": [
+        {
+          "subjectId": "syn-search-1",
+          "title": "Search Result One",
+          "cover": { "url": "https://cdn.example.com/poster/search-1.jpg" },
+          "subjectType": 1,
+          "releaseDate": "2021-05-14",
+          "imdbRatingValue": 8.2,
+          "seNum": 3,
+          "studio": { "name": "Example Studio", "country": "Exampleland" }
+        },
+        {
+          "id": "syn-search-2",
+          "name": "Search Result Two",
+          "poster": "https://cdn.example.com/poster/search-2.jpg",
+          "stype": 2,
+          "year": 1999,
+          "rating": 6.1,
+          "season": 2
+        },
+        {
+          "subjectId": "syn-search-3"
+        }
+      ]
+    }
+  ]
+}

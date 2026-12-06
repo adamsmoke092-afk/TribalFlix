@@ -1,0 +1,12 @@
+{
+  "_comment": "SYNTHETIC fixture — hand-written for the Stage 5 SubjectParser tests. NOT a captured API response. A SERIES details body WITHOUT the `subject` envelope, so the parser falls back to the body itself (search.py:59). It also carries the `intro` synopsis fallback and a SCALAR genre. No credential, no signed URL, no live personal data.",
+  "subjectId": "sub-series-1",
+  "subjectType": 2,
+  "title": "Baseline Series",
+  "cover": { "url": "https://cdn.example.com/poster/series.jpg" },
+  "releaseDate": "2016-09-01",
+  "imdbRatingValue": 8.9,
+  "intro": "A synthetic series used by the Stage 5 parser tests.",
+  "duration": 2700,
+  "genre": "Drama"
+}

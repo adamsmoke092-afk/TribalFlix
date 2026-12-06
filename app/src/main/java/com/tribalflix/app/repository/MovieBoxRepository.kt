@@ -2,8 +2,10 @@ package com.tribalflix.app.repository
 
 import com.tribalflix.app.api.MovieBoxClient
 import com.tribalflix.app.api.model.SearchSubject
+import com.tribalflix.app.api.model.SubjectSummary
 import com.tribalflix.app.api.model.TabFeed
 import com.tribalflix.app.api.parsing.FeedParser
+import com.tribalflix.app.api.parsing.SubjectParser
 import com.tribalflix.app.player.MovieBoxResolver
 import com.tribalflix.app.player.ResolvedMovie
 import kotlinx.coroutines.Dispatchers
@@ -24,11 +26,20 @@ class MovieBoxRepository(private val client: MovieBoxClient) {
      *
      * `subjectType` narrows the search to one kind of subject; the default
      * is `0` — every subject — which is what every existing caller gets.
-     * The parsing and the mapping are unchanged: the raw-body migration is
-     * Stage 5's, and it moves with the parser call (§4.4.3).
+     *
+     * **Stage 5.** The client returns the raw body and the **parsing
+     * happens here** — the transport retrieves, the parsing layer
+     * interprets (§4.1). `SubjectParser` reads the envelope (the normal
+     * `results[0].subjects`, the `list` fallback) and the repository maps
+     * each parsed subject into the application-facing [SearchSubject]
+     * (§5.6). The public signature is unchanged, so `MovieBoxViewModel`
+     * compiles untouched.
      */
     suspend fun searchMovies(query: String, subjectType: Int = 0): List<SearchSubject> =
-        withContext(Dispatchers.IO) { client.search(query, subjectType = subjectType) }
+        withContext(Dispatchers.IO) {
+            val body = client.search(query, subjectType = subjectType)
+            SubjectParser.parseSearchResults(body).map { it.toSearchSubject() }
+        }
 
     suspend fun resolveMovie(subjectId: String): ResolvedMovie =
         withContext(Dispatchers.IO) { resolver.resolveMovie(subjectId) }
@@ -49,3 +60,27 @@ class MovieBoxRepository(private val client: MovieBoxClient) {
             FeedParser.parse(client.getTabFeed(tabId, page), tabId, page)
         }
 }
+
+/**
+ * The `SubjectSummary → SearchSubject` mapping — the repository's job at
+ * the boundary (§5.6).
+ *
+ * The application-facing model keeps its existing field names; only the
+ * **values** become correct. `poster` now receives `cover.url`, and `year`
+ * and `rating` come from `releaseDate` and `imdbRatingValue`.
+ *
+ * **No synopsis is invented.** [SubjectSummary] defines none, so the
+ * field keeps its default (null) — the search result carries no
+ * description.
+ */
+private fun SubjectSummary.toSearchSubject(): SearchSubject =
+    SearchSubject(
+        subjectId = subjectId,
+        title = title,
+        poster = posterUrl,
+        subjectType = subjectType,
+        year = year,
+        rating = rating,
+        synopsis = null,
+        seriesSeasonCount = seriesSeasonCount
+    )
