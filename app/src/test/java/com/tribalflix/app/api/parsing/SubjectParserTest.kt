@@ -7,6 +7,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
 import java.math.BigInteger
 
 /**
@@ -403,8 +404,9 @@ class SubjectParserTest {
         // Double — the rounded value — and a Double is not an
         // integer-form number, so it is rejected too.
         val android = JSONObject("""{ "subjectId": "s-1" }""")
-        android.put("subjectType", Double.valueOf("99999999999999999999999"))
-        android.put("duration", Double.valueOf("99999999999999999999999"))
+        val androidRounded = "99999999999999999999999".toDouble()
+        android.put("subjectType", androidRounded)
+        android.put("duration", androidRounded)
 
         val summary = SubjectParser.parseSummary(android)
         val details = SubjectParser.parseDetails(android)
