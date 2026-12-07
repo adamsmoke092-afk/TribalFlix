@@ -65,7 +65,7 @@ class MovieBoxResolverTest {
     private fun movieResolver(): MovieBoxResolver {
         fake.reset()
         fake.detailsResponse = JsonFixture.obj("subject_get_movie.json")
-        fake.seasonInfoResponse = structure(defaultSeason)
+        fake.seasonInfoResponse = structure(DEFAULT_SEASON)
         fake.playInfoResponse = JSONObject()
         fake.resourcesResponse = JsonFixture.obj("resource_general.json")
         fake.recoveryResponse = JSONObject()
