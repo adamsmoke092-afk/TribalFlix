@@ -47,7 +47,7 @@ class MovieBoxResolverTest {
     private val fake = FakeMovieBoxSourceApi()
 
     private fun structure(seasonsJson: String): JSONObject =
-        JSONObject("""{"seasons":$seasonsJson}""")
+        JSONObject("""{"seasons":[$seasonsJson]}""")
 
     /** A series — the details say `subjectType` 2. */
     private fun seriesResolver(seasonsJson: String = DEFAULT_SEASON): MovieBoxResolver {
